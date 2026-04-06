@@ -1,0 +1,234 @@
+---
+title: "Clustering"
+description: "Deploy a multi-server SoftEther VPN cluster for high availability and weighted load balancing across multiple VPN Server instances."
+---
+
+SoftEther VPN supports a built-in clustering mechanism that lets you distribute VPN client connections across multiple server instances. A cluster provides horizontal scalability and helps maintain service continuity when individual servers experience high load.
+
+## When to use clustering
+
+Clustering is appropriate when:
+
+- A single server cannot handle the expected number of concurrent VPN sessions.
+- You want incoming connections distributed automatically across multiple machines.
+- You need the ability to add capacity by joining additional servers to the cluster.
+
+For most small-to-medium deployments, a single Standalone server is sufficient and simpler to operate.
+
+## Cluster roles
+
+Every server in a SoftEther VPN cluster has exactly one of three roles.
+
+<CardGroup cols={3}>
+  <Card title="Standalone" icon="server">
+    Not part of any cluster. All sessions, Virtual Hubs, and user data are local. This is the default mode after installation.
+  </Card>
+  <Card title="Cluster Controller" icon="network-wired">
+    The coordinator of the cluster. Accepts registrations from cluster members, tracks their health and capacity, and directs incoming VPN connections to the appropriate member using weighted load balancing.
+  </Card>
+  <Card title="Cluster Member" icon="circle-nodes">
+    Connects to the controller and registers itself. Receives VPN sessions forwarded from the controller. Hosts Dynamic Virtual Hubs on behalf of the cluster.
+  </Card>
+</CardGroup>
+
+These roles map directly to the `ServerType_u32` field returned by `GetServerInfo` and `GetServerStatus`:
+
+| Value | Role |
+|-------|------|
+| `0` | Stand-alone server |
+| `1` | Farm controller server |
+| `2` | Farm member server |
+
+## How the cluster works
+
+The controller maintains a list of all registered cluster members (`FarmMemberList` internally). When a VPN client connects to any cluster member, the member notifies the controller. The controller selects the best target member for the session based on current session counts and the configured **weight** of each member.
+
+Member registration uses a persistent TCP connection from each member to the controller. If the connection drops, the member automatically retries at one-second intervals (`RETRY_CONNECT_TO_CONTROLLER_INTERVAL`). The controller polls members every ten seconds (`SERVER_FARM_CONTROL_INTERVAL`) to collect session and traffic statistics.
+
+## Virtual Hubs in a cluster
+
+In a clustered environment, Virtual Hubs are classified as **Static** or **Dynamic**.
+
+| Hub type | Management | Session handling |
+|----------|-----------|-----------------|
+| **Static** | Defined on the controller; assigned to a specific member | All sessions for the hub go to the assigned member |
+| **Dynamic** | Created automatically by the controller | Migrates between members as load requires; sessions follow the hub |
+
+Dynamic hubs are the primary mechanism for load distribution. When a client connects to a Dynamic hub, the controller selects the member with the most available capacity and sends the session there.
+
+## Setting up a cluster
+
+<Warning>
+Calling `SetFarmSetting` causes the VPN Server to restart automatically. Plan this change during a maintenance window.
+</Warning>
+
+### Step 1: Configure the Cluster Controller
+
+<Tabs>
+  <Tab title="vpncmd">
+    On the server you want to designate as the controller, connect with `vpncmd` and run:
+
+    ```text
+    vpncmd localhost /SERVER /CMD ServerFarmControllerSet
+    ```
+
+    When prompted, confirm that this server should become the cluster controller. Set a cluster member password that member servers will use to authenticate with the controller.
+  </Tab>
+  <Tab title="JSON-RPC">
+    Call `SetFarmSetting` with `ServerType_u32` set to `1` (Farm controller):
+
+    ```json
+    {
+      "jsonrpc": "2.0",
+      "id": "1",
+      "method": "SetFarmSetting",
+      "params": {
+        "ServerType_u32": 1,
+        "ControllerOnly_bool": false,
+        "Weight_u32": 100
+      }
+    }
+    ```
+
+    The server restarts and begins accepting member registrations.
+  </Tab>
+</Tabs>
+
+### Step 2: Configure each Cluster Member
+
+<Tabs>
+  <Tab title="vpncmd">
+    On each server that should join the cluster, run:
+
+    ```text
+    vpncmd localhost /SERVER /CMD ServerFarmMemberSet /CONTROLLER:controller.example.com /PORT:443 /PASSWORD:memberpassword /WEIGHT:100 /PUBLICIP: /PORTS:443
+    ```
+
+    - `/CONTROLLER` — hostname or IP address of the cluster controller
+    - `/PORT` — TCP port of the controller
+    - `/PASSWORD` — the cluster member password set on the controller
+    - `/WEIGHT` — performance ratio (see load balancing below)
+    - `/PUBLICIP` — leave blank to auto-detect from the outbound connection
+    - `/PORTS` — comma-separated list of public port numbers on this member
+  </Tab>
+  <Tab title="JSON-RPC">
+    Call `SetFarmSetting` with `ServerType_u32` set to `2` (Farm member):
+
+    ```json
+    {
+      "jsonrpc": "2.0",
+      "id": "1",
+      "method": "SetFarmSetting",
+      "params": {
+        "ServerType_u32": 2,
+        "ControllerName_str": "controller.example.com",
+        "ControllerPort_u32": 443,
+        "MemberPasswordPlaintext_str": "memberpassword",
+        "Weight_u32": 100,
+        "PublicIp_ip": "",
+        "NumPort_u32": 1,
+        "Ports_u32": [443]
+      }
+    }
+    ```
+
+    The server restarts and connects to the controller.
+  </Tab>
+</Tabs>
+
+### Step 3: Verify cluster membership
+
+On the controller, list all registered members:
+
+```text
+vpncmd localhost /SERVER /CMD ClusterMemberList
+```
+
+Via JSON-RPC, call `EnumFarmMember`. Each member entry includes connection time, session count, and traffic statistics.
+
+To check the connection status from a member's perspective:
+
+```text
+vpncmd localhost /SERVER /CMD ClusterConnectionStatusGet
+```
+
+Via JSON-RPC: `GetFarmConnectionStatus`.
+
+## Weight-based load balancing
+
+Each cluster member has a **Weight** value (default: `100`). The controller uses this value as a relative performance ratio when distributing sessions. A member with `Weight: 200` receives approximately twice as many new sessions as a member with `Weight: 100`.
+
+Adjust the weight when members have different hardware capacities:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "1",
+  "method": "SetFarmSetting",
+  "params": {
+    "ServerType_u32": 2,
+    "ControllerName_str": "controller.example.com",
+    "ControllerPort_u32": 443,
+    "MemberPasswordPlaintext_str": "memberpassword",
+    "Weight_u32": 200
+  }
+}
+```
+
+<Tip>
+Set `Weight_u32` to `1` on a member you want to drain. The controller will prefer other members for new connections while existing sessions continue until they disconnect naturally.
+</Tip>
+
+## Controller-only mode
+
+By default, the Cluster Controller also accepts VPN client connections, functioning as both coordinator and session host. In high-load deployments you can configure the controller to only perform coordination duties and never host sessions directly.
+
+Enable controller-only mode with `SetFarmSetting`:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "1",
+  "method": "SetFarmSetting",
+  "params": {
+    "ServerType_u32": 1,
+    "ControllerOnly_bool": true
+  }
+}
+```
+
+When `ControllerOnly_bool` is `true`, the controller always directs incoming VPN connections to cluster members, even if it could technically handle them itself. This corresponds to the `ControllerOnly` field in the internal `SERVER` structure.
+
+<Info>
+Controller-only mode is useful when the controller is under heavy administrative load (many API calls, hub creation, member coordination) and you want to ensure that VPN session latency is not affected by coordination overhead.
+</Info>
+
+## Getting cluster information
+
+| vpncmd command | JSON-RPC method | Description |
+|---------------|-----------------|-------------|
+| `ClusterMemberList` | `EnumFarmMember` | List all cluster members |
+| `ClusterMemberInfoGet` | `GetFarmInfo` | Get details for a specific member |
+| `ClusterConnectionStatusGet` | `GetFarmConnectionStatus` | Check member→controller connection status |
+| `ServerFarmControllerSet` | `SetFarmSetting` (type 1) | Promote server to controller |
+| `ServerFarmMemberSet` | `SetFarmSetting` (type 2) | Configure server as cluster member |
+| `ServerFarmStandaloneSet` | `SetFarmSetting` (type 0) | Revert server to standalone mode |
+
+## Returning to standalone mode
+
+To remove a server from the cluster and return it to standalone operation:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "1",
+  "method": "SetFarmSetting",
+  "params": {
+    "ServerType_u32": 0
+  }
+}
+```
+
+<Warning>
+When a controller is reverted to standalone mode, all cluster members lose their connection to the controller and will continuously retry until a new controller is available or they are individually reconfigured.
+</Warning>

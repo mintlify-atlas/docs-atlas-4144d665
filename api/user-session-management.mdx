@@ -1,0 +1,599 @@
+---
+title: "User and Session Management API"
+description: "APIs for managing users, groups, VPN sessions, MAC/IP address tables, log files, certificate revocation, and IP access control."
+---
+
+These APIs operate on a specific Virtual Hub. Set `X-VPNADMIN-HUBNAME` to the hub name, or use server admin mode. See [Authentication](/api/authentication).
+
+## User authentication types
+
+When creating or updating a user, the `AuthType_u32` field selects the authentication method:
+
+| Value | Authentication method |
+| --- | --- |
+| `0` | Anonymous authentication |
+| `1` | Password authentication |
+| `2` | User certificate authentication |
+| `3` | Root certificate (issued by trusted CA) |
+| `4` | RADIUS authentication |
+| `5` | Windows NT authentication |
+
+---
+
+## CreateUser
+
+Create a new user in the Virtual Hub security account database.
+
+<Note>
+  A user named `"*"` (asterisk) is automatically treated as the fallback RADIUS authentication user. When a connecting client's username does not match any explicitly defined user, the server attempts RADIUS authentication using the `"*"` user's settings.
+</Note>
+
+<CodeGroup>
+
+```json request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "CreateUser",
+  "params": {
+    "HubName_str": "hubname",
+    "Name_str": "name",
+    "Realname_utf": "realname",
+    "Note_utf": "note",
+    "ExpireTime_dt": "2024-08-01T12:24:36.123",
+    "AuthType_u32": 0,
+    "Auth_Password_str": "auth_password",
+    "UserX_bin": "SGVsbG8gV29ybGQ=",
+    "Serial_bin": "SGVsbG8gV29ybGQ=",
+    "CommonName_utf": "auth_rootcert_commonname",
+    "RadiusUsername_utf": "auth_radius_radiususername",
+    "NtUsername_utf": "auth_nt_ntusername",
+    "UsePolicy_bool": false,
+    "policy:Access_bool": false
+  }
+}
+```
+
+```json response
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "result": {
+    "HubName_str": "hubname",
+    "Name_str": "name",
+    "GroupName_str": "groupname",
+    "Realname_utf": "realname",
+    "Note_utf": "note",
+    "CreatedTime_dt": "2024-08-01T12:24:36.123",
+    "UpdatedTime_dt": "2024-08-01T12:24:36.123",
+    "ExpireTime_dt": "2024-08-01T12:24:36.123",
+    "AuthType_u32": 0,
+    "NumLogin_u32": 0,
+    "UsePolicy_bool": false,
+    "policy:Access_bool": false
+  }
+}
+```
+
+</CodeGroup>
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `Name_str` | `string` (ASCII) | Username |
+| `Realname_utf` | `string` (UTF8) | Display name (allows Unicode) |
+| `ExpireTime_dt` | `Date` | Account expiry date/time |
+| `AuthType_u32` | `number` (enum) | Authentication method (see table above) |
+| `Auth_Password_str` | `string` (ASCII) | Password, valid only for `AuthType_u32 == 1` |
+| `UserX_bin` | `string` (Base64) | User certificate, valid only for `AuthType_u32 == 2` |
+| `UsePolicy_bool` | `boolean` | Whether to apply a per-user security policy |
+| `policy:Access_bool` | `boolean` | Allow/deny this user VPN access |
+
+---
+
+## SetUser / GetUser
+
+Update or retrieve settings for an existing user. `GetUser` returns all fields including login statistics and traffic counters.
+
+<CodeGroup>
+
+```json GetUser request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "GetUser",
+  "params": {
+    "HubName_str": "hubname",
+    "Name_str": "name"
+  }
+}
+```
+
+```json SetUser request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "SetUser",
+  "params": {
+    "HubName_str": "hubname",
+    "Name_str": "name",
+    "GroupName_str": "groupname",
+    "Realname_utf": "realname",
+    "Note_utf": "note",
+    "ExpireTime_dt": "2024-08-01T12:24:36.123",
+    "AuthType_u32": 0,
+    "Auth_Password_str": "auth_password",
+    "UsePolicy_bool": false,
+    "policy:Access_bool": false
+  }
+}
+```
+
+</CodeGroup>
+
+---
+
+## DeleteUser
+
+Remove a user from the Virtual Hub. The user will no longer be able to connect.
+
+<CodeGroup>
+
+```json request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "DeleteUser",
+  "params": {
+    "HubName_str": "hubname",
+    "Name_str": "name"
+  }
+}
+```
+
+```json response
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "result": {
+    "HubName_str": "hubname",
+    "Name_str": "name"
+  }
+}
+```
+
+</CodeGroup>
+
+<Tip>
+  To temporarily block a user without deleting them, set `policy:Access_bool` to `false` using `SetUser` instead.
+</Tip>
+
+---
+
+## EnumUser
+
+List all users registered on the Virtual Hub.
+
+<CodeGroup>
+
+```json request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "EnumUser",
+  "params": {
+    "HubName_str": "hubname"
+  }
+}
+```
+
+```json response
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "result": {
+    "HubName_str": "hubname",
+    "UserList": [
+      {
+        "Name_str": "name",
+        "GroupName_str": "groupname",
+        "Realname_utf": "realname",
+        "Note_utf": "note",
+        "AuthType_u32": 0,
+        "NumLogin_u32": 0,
+        "LastLoginTime_dt": "2024-08-01T12:24:36.123",
+        "DenyAccess_bool": false,
+        "IsExpiresFilled_bool": false,
+        "Expires_dt": "2024-08-01T12:24:36.123"
+      }
+    ]
+  }
+}
+```
+
+</CodeGroup>
+
+---
+
+## Groups
+
+Groups allow shared security policies to be applied to multiple users.
+
+### CreateGroup
+
+<CodeGroup>
+
+```json request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "CreateGroup",
+  "params": {
+    "HubName_str": "hubname",
+    "Name_str": "name",
+    "Realname_utf": "realname",
+    "Note_utf": "note",
+    "UsePolicy_bool": false,
+    "policy:Access_bool": false
+  }
+}
+```
+
+</CodeGroup>
+
+Other group methods: `SetGroup`, `GetGroup`, `DeleteGroup`, `EnumGroup`.
+
+---
+
+## Sessions
+
+### EnumSession
+
+List all VPN sessions currently connected to the Virtual Hub.
+
+<CodeGroup>
+
+```json request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "EnumSession",
+  "params": {
+    "HubName_str": "hubname"
+  }
+}
+```
+
+```json response
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "result": {
+    "HubName_str": "hubname",
+    "SessionList": [
+      {
+        "Name_str": "name",
+        "RemoteSession_bool": false,
+        "RemoteHostname_str": "remotehostname",
+        "Username_str": "username",
+        "Ip_ip": "192.168.0.1",
+        "Hostname_str": "hostname",
+        "MaxNumTcp_u32": 0,
+        "CurrentNumTcp_u32": 0,
+        "PacketSize_u64": 0,
+        "PacketNum_u64": 0,
+        "LinkMode_bool": false,
+        "SecureNATMode_bool": false,
+        "BridgeMode_bool": false,
+        "Layer3Mode_bool": false,
+        "CreatedTime_dt": "2024-08-01T12:24:36.123",
+        "LastCommTime_dt": "2024-08-01T12:24:36.123"
+      }
+    ]
+  }
+}
+```
+
+</CodeGroup>
+
+### GetSessionStatus
+
+Get detailed status information for a specific VPN session, including cipher name, traffic counters, and TCP connection details.
+
+<CodeGroup>
+
+```json request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "GetSessionStatus",
+  "params": {
+    "HubName_str": "hubname",
+    "Name_str": "sessionname"
+  }
+}
+```
+
+</CodeGroup>
+
+### DeleteSession
+
+Forcefully disconnect a VPN session.
+
+<CodeGroup>
+
+```json request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "DeleteSession",
+  "params": {
+    "HubName_str": "hubname",
+    "Name_str": "sessionname"
+  }
+}
+```
+
+</CodeGroup>
+
+---
+
+## TCP connections
+
+### EnumConnection / GetConnectionInfo / DisconnectConnection
+
+Manage raw TCP connections that are in the process of connecting to the VPN Server (not yet established as sessions).
+
+<CodeGroup>
+
+```json EnumConnection request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "EnumConnection",
+  "params": {}
+}
+```
+
+```json EnumConnection response
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "result": {
+    "NumConnection_u32": 0,
+    "ConnectionList": [
+      {
+        "Name_str": "name",
+        "Hostname_str": "hostname",
+        "Ip_ip": "192.168.0.1",
+        "Port_u32": 0,
+        "ConnectedTime_dt": "2024-08-01T12:24:36.123",
+        "Type_u32": 0
+      }
+    ]
+  }
+}
+```
+
+</CodeGroup>
+
+Connection `Type_u32` values: `0`=VPN Client, `1`=Initializing, `2`=Login, `3`=Additional, `4`=Farm RPC, `5`=Management RPC, `6`=Hub enum, `7`=Password change, `8`=SSTP, `9`=OpenVPN.
+
+---
+
+## MAC and IP address tables
+
+### EnumMacTable / DeleteMacTable
+
+<CodeGroup>
+
+```json EnumMacTable request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "EnumMacTable",
+  "params": {
+    "HubName_str": "hubname"
+  }
+}
+```
+
+```json DeleteMacTable request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "DeleteMacTable",
+  "params": {
+    "HubName_str": "hubname",
+    "Key_u32": 0
+  }
+}
+```
+
+</CodeGroup>
+
+### EnumIpTable / DeleteIpTable
+
+<CodeGroup>
+
+```json EnumIpTable request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "EnumIpTable",
+  "params": {
+    "HubName_str": "hubname"
+  }
+}
+```
+
+</CodeGroup>
+
+---
+
+## SecureNAT tables
+
+### EnumNAT / EnumDHCP
+
+Enumerate active NAT sessions and DHCP leases within the SecureNAT engine.
+
+<CodeGroup>
+
+```json EnumNAT request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "EnumNAT",
+  "params": {
+    "HubName_str": "hubname"
+  }
+}
+```
+
+```json EnumDHCP request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "EnumDHCP",
+  "params": {
+    "HubName_str": "hubname"
+  }
+}
+```
+
+</CodeGroup>
+
+---
+
+## Log files
+
+### EnumLogFile / ReadLogFile
+
+List available log files on the server and download their content in chunks.
+
+<CodeGroup>
+
+```json EnumLogFile request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "EnumLogFile",
+  "params": {
+    "HubName_str": "hubname"
+  }
+}
+```
+
+```json ReadLogFile request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "ReadLogFile",
+  "params": {
+    "ServerName_str": "servername",
+    "FilePath_str": "filepath",
+    "Offset_u32": 0
+  }
+}
+```
+
+</CodeGroup>
+
+<Note>
+  Call `ReadLogFile` repeatedly with increasing `Offset_u32` values to download a complete log file in chunks.
+</Note>
+
+---
+
+## Certificate revocation list
+
+### AddCrl / DelCrl / EnumCrl / GetCrl / SetCrl
+
+Manage the Certificate Revocation List (CRL) for a Virtual Hub. Clients presenting a revoked certificate cannot authenticate in certificate auth mode.
+
+<CodeGroup>
+
+```json AddCrl request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "AddCrl",
+  "params": {
+    "HubName_str": "hubname",
+    "UseCN_bool": false,
+    "CN_utf": "cn",
+    "UseO_bool": false,
+    "O_utf": "o",
+    "UseOU_bool": false,
+    "OU_utf": "ou",
+    "UseC_bool": false,
+    "C_utf": "c",
+    "UseST_bool": false,
+    "ST_utf": "st",
+    "UseL_bool": false,
+    "L_utf": "l",
+    "UseSerial_bool": false,
+    "Serial_bin": "SGVsbG8gV29ybGQ=",
+    "UseMD5Digest_bool": false,
+    "MD5Digest_bin": "SGVsbG8gV29ybGQ=",
+    "UseSHA1Digest_bool": false,
+    "SHA1Digest_bin": "SGVsbG8gV29ybGQ="
+  }
+}
+```
+
+```json EnumCrl request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "EnumCrl",
+  "params": {
+    "HubName_str": "hubname"
+  }
+}
+```
+
+</CodeGroup>
+
+---
+
+## IP access control
+
+### SetAcList / GetAcList
+
+Define a list of rules that allow or deny connections based on the source IP address of incoming TCP connections.
+
+<CodeGroup>
+
+```json SetAcList request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "SetAcList",
+  "params": {
+    "HubName_str": "hubname",
+    "ACList": [
+      {
+        "Id_u32": 0,
+        "Priority_u32": 0,
+        "Deny_bool": false,
+        "IsIPv6_bool": false,
+        "IpAddress_ip": "192.168.0.1",
+        "SubnetMask_ip": "255.255.255.255"
+      }
+    ]
+  }
+}
+```
+
+```json GetAcList request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "GetAcList",
+  "params": {
+    "HubName_str": "hubname"
+  }
+}
+```
+
+</CodeGroup>

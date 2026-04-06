@@ -1,0 +1,203 @@
+---
+title: "OpenVPN"
+description: "SoftEther VPN provides a built-in OpenVPN-compatible server, allowing standard OpenVPN clients to connect without any server-side changes."
+---
+
+SoftEther VPN includes an OpenVPN clone server function. Any standard OpenVPN client can connect to a SoftEther VPN Server without modification. The server supports both UDP and TCP transport, L2 (TAP/Ethernet) and L3 (TUN/IP) modes, and can generate ready-to-use client configuration files via the API.
+
+## Protocol Overview
+
+SoftEther's OpenVPN implementation (`Proto_OpenVPN.c`) is a full re-implementation of the OpenVPN protocol:
+
+- **Transport**: UDP (default) or TCP
+- **Default UDP port**: 1194 (`OPENVPN_UDP_PORT`)
+- **Max TCP packet size**: 2000 bytes (`OPENVPN_TCP_MAX_PACKET_SIZE`)
+- **Default cipher**: AES-128-CBC (`OPENVPN_DEFAULT_CIPHER`)
+- **Default HMAC**: SHA1 (`OPENVPN_DEFAULT_MD`)
+- **AEAD mode**: Developer Edition only (uses a 16-byte authentication tag, `OPENVPN_TAG_SIZE`)
+- **Modes**: L2 TAP (Ethernet bridging) and L3 TUN (IP routing)
+- **Sessions per IP**: up to 1000 (`OPENVPN_QUOTA_MAX_NUM_SESSIONS_PER_IP`)
+- **Max total sessions**: 30,000 (`OPENVPN_QUOTA_MAX_NUM_SESSIONS`)
+
+<Note>
+**AEAD mode** (e.g., AES-256-GCM) is supported only in the **Developer Edition**. The Stable Edition uses the classic CBC cipher mode with a separate HMAC.
+</Note>
+
+## Enabling OpenVPN
+
+### Via JSON-RPC (`SetOpenVpnSstpConfig`)
+
+The `SetOpenVpnSstpConfig` API enables or disables both the OpenVPN clone server and the MS-SSTP server in one call.
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "1",
+  "method": "SetOpenVpnSstpConfig",
+  "params": {
+    "EnableOpenVPN_bool": true,
+    "OpenVPNPortList_str": "1194",
+    "EnableSSTP_bool": false
+  }
+}
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `EnableOpenVPN_bool` | boolean | Set `true` to enable the OpenVPN clone server |
+| `OpenVPNPortList_str` | string | Space- or comma-separated list of UDP ports (e.g. `"1194, 2001"`) |
+| `EnableSSTP_bool` | boolean | Set `true` to also enable the MS-SSTP clone server |
+
+To listen on multiple ports simultaneously:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "1",
+  "method": "SetOpenVpnSstpConfig",
+  "params": {
+    "EnableOpenVPN_bool": true,
+    "OpenVPNPortList_str": "1194, 2001, 2010",
+    "EnableSSTP_bool": false
+  }
+}
+```
+
+### Via vpncmd
+
+```bash
+# Connect to the server admin session
+vpncmd localhost /SERVER
+
+# Inside vpncmd:
+OpenVpnEnable yes /PORTS:1194
+```
+
+## Generating a Client Configuration File
+
+SoftEther can generate a sample OpenVPN client configuration file via the `MakeOpenVpnConfigFile` API. The generated file is a valid `.ovpn` config that works with the official OpenVPN client.
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "1",
+  "method": "MakeOpenVpnConfigFile",
+  "params": {}
+}
+```
+
+The response contains the file contents as Base64 in the `Buffer_bin` field. Decode and save it:
+
+```bash
+# Using curl and jq
+curl -sk -X POST https://vpn.example.com:443/api/ \
+  -H "X-VPNADMIN-PASSWORD: yourpassword" \
+  -H "X-VPNADMIN-HUBNAME: " \
+  -d '{"jsonrpc":"2.0","id":"1","method":"MakeOpenVpnConfigFile","params":{}}' \
+  | jq -r '.result.Buffer_bin' | base64 -d > softether_openvpn.zip
+```
+
+The ZIP archive contains `.ovpn` configuration files for L2 and L3 modes, pre-filled with the server address and embedded CA certificate.
+
+## Connecting with an OpenVPN Client
+
+<Steps>
+  <Step title="Enable OpenVPN on the server">
+    Use the `SetOpenVpnSstpConfig` JSON-RPC call or `vpncmd` to enable OpenVPN and specify the UDP port(s).
+  </Step>
+
+  <Step title="Generate the client config file">
+    Call `MakeOpenVpnConfigFile` via the API and extract the resulting ZIP archive. It contains:
+    - `vpn_l3.ovpn` — L3 (TUN/IP routing) mode config
+    - `vpn_l2.ovpn` — L2 (TAP/Ethernet bridging) mode config
+  </Step>
+
+  <Step title="Edit credentials in the config">
+    Open the `.ovpn` file and set your username and password. The username format for connecting to a specific hub is `username@HubName`. If the hub name is omitted, the server's default hub is used.
+
+    ```
+    auth-user-pass
+    ```
+
+    Save a `credentials.txt` file:
+    ```
+    myuser@VPN
+    mypassword
+    ```
+
+    Then reference it in the config: `auth-user-pass credentials.txt`
+  </Step>
+
+  <Step title="Connect">
+    <Tabs>
+      <Tab title="Linux / macOS">
+        ```bash
+        sudo openvpn --config vpn_l3.ovpn
+        ```
+      </Tab>
+      <Tab title="Windows">
+        Import the `.ovpn` file in the OpenVPN GUI (`right-click → Import file...`) and click **Connect**.
+      </Tab>
+      <Tab title="Android / iOS">
+        Import the `.ovpn` file into the **OpenVPN for Android** or **OpenVPN Connect** app.
+      </Tab>
+    </Tabs>
+  </Step>
+</Steps>
+
+## Sample Client Config Format
+
+The generated config follows standard OpenVPN syntax. A minimal example for L3 mode:
+
+```ini
+# SoftEther VPN - OpenVPN L3 Client Config
+client
+dev tun
+proto udp
+remote vpn.example.com 1194
+resolv-retry infinite
+nobind
+persist-key
+persist-tun
+cipher AES-128-CBC
+auth SHA1
+auth-user-pass
+verb 3
+
+<ca>
+-----BEGIN CERTIFICATE-----
+... (server CA certificate embedded here) ...
+-----END CERTIFICATE-----
+</ca>
+```
+
+<Note>
+The `Username@HubName` format is used to select which Virtual Hub to connect to. For example, to connect user `alice` to the hub named `VPN`, set the username to `alice@VPN`. If no hub suffix is supplied, the default hub configured on the server is used.
+</Note>
+
+## Packet Obfuscation (Scramble)
+
+SoftEther's OpenVPN implementation supports optional packet obfuscation to make OpenVPN traffic harder to identify. Four scramble modes are available:
+
+| Mode | Constant | Description |
+|---|---|---|
+| None | `OPENVPN_SCRAMBLE_MODE_DISABLED` | Standard OpenVPN traffic (default) |
+| XOR mask | `OPENVPN_SCRAMBLE_MODE_XORMASK` | XOR bytes with a fixed string |
+| XOR ptr pos | `OPENVPN_SCRAMBLE_MODE_XORPTRPOS` | XOR each byte with its position |
+| Reverse | `OPENVPN_SCRAMBLE_MODE_REVERSE` | Reverse byte order (first byte unchanged) |
+| Obfuscate | `OPENVPN_SCRAMBLE_MODE_OBFUSCATE` | Combines the above steps using the XOR mask string |
+
+This feature requires a patched OpenVPN client on the client side.
+
+## Checking Current Settings
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "1",
+  "method": "GetOpenVpnSstpConfig",
+  "params": {}
+}
+```
+
+The response shows whether OpenVPN is enabled and which UDP ports are active.

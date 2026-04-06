@@ -1,0 +1,688 @@
+---
+title: "Protocol Configuration API"
+description: "APIs for configuring IPsec, L2TP, OpenVPN, SSTP, VPN over ICMP/DNS, Dynamic DNS, VPN Azure, syslog, keep-alive, and clustering."
+---
+
+These APIs configure server-wide protocol features. Most require **VPN Server admin mode** and cannot be used on VPN Bridge. See [Authentication](/api/authentication).
+
+## IPsec / L2TP services
+
+### SetIPsecServices
+
+Enable or disable IPsec VPN Server functions including L2TP/IPsec (for smartphones and native OS clients) and EtherIP/L2TPv3 over IPsec (for site-to-site router connections).
+
+<CodeGroup>
+
+```json request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "SetIPsecServices",
+  "params": {
+    "L2TP_Raw_bool": false,
+    "L2TP_IPsec_bool": false,
+    "EtherIP_IPsec_bool": false,
+    "IPsec_Secret_str": "ipsec_secret",
+    "L2TP_DefaultHub_str": "l2tp_defaulthub"
+  }
+}
+```
+
+```json response
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "result": {
+    "L2TP_Raw_bool": false,
+    "L2TP_IPsec_bool": false,
+    "EtherIP_IPsec_bool": false,
+    "IPsec_Secret_str": "ipsec_secret",
+    "L2TP_DefaultHub_str": "l2tp_defaulthub"
+  }
+}
+```
+
+</CodeGroup>
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `L2TP_Raw_bool` | `boolean` | Enable raw L2TP (no encryption) for special clients |
+| `L2TP_IPsec_bool` | `boolean` | Enable L2TP over IPsec — required for iPhone, iPad, Android, Windows, Mac OS X native clients |
+| `EtherIP_IPsec_bool` | `boolean` | Enable EtherIP/L2TPv3 over IPsec for router site-to-site connections |
+| `IPsec_Secret_str` | `string` (ASCII) | IPsec Pre-Shared Key (PSK). Keep to 9 characters or fewer due to a known Android 4.0 bug |
+| `L2TP_DefaultHub_str` | `string` (ASCII) | Default Virtual Hub when a user connects without specifying `@HubName` |
+
+### GetIPsecServices
+
+Retrieve the current IPsec configuration.
+
+<CodeGroup>
+
+```json request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "GetIPsecServices",
+  "params": {}
+}
+```
+
+```json response
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "result": {
+    "L2TP_Raw_bool": false,
+    "L2TP_IPsec_bool": false,
+    "EtherIP_IPsec_bool": false,
+    "IPsec_Secret_str": "ipsec_secret",
+    "L2TP_DefaultHub_str": "l2tp_defaulthub"
+  }
+}
+```
+
+</CodeGroup>
+
+---
+
+## EtherIP / L2TPv3 client definitions
+
+These entries map an ISAKMP Phase 1 ID presented by an EtherIP/L2TPv3 router to a Virtual Hub and user credentials.
+
+### AddEtherIpId
+
+<CodeGroup>
+
+```json request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "AddEtherIpId",
+  "params": {
+    "Id_str": "id",
+    "HubName_str": "hubname",
+    "UserName_str": "username",
+    "Password_str": "password"
+  }
+}
+```
+
+```json response
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "result": {
+    "Id_str": "id",
+    "HubName_str": "hubname",
+    "UserName_str": "username",
+    "Password_str": "password"
+  }
+}
+```
+
+</CodeGroup>
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `Id_str` | `string` (ASCII) | ISAKMP Phase 1 ID from the router. Use `"*"` as a wildcard to match any client not matched by other rules |
+| `HubName_str` | `string` (ASCII) | Target Virtual Hub |
+| `UserName_str` | `string` (ASCII) | Username to authenticate as on the hub |
+| `Password_str` | `string` (ASCII) | Password for the user |
+
+### EnumEtherIpId
+
+<CodeGroup>
+
+```json request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "EnumEtherIpId",
+  "params": {}
+}
+```
+
+```json response
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "result": {
+    "Settings": [
+      {
+        "Id_str": "id",
+        "HubName_str": "hubname",
+        "UserName_str": "username",
+        "Password_str": "password"
+      }
+    ]
+  }
+}
+```
+
+</CodeGroup>
+
+Other EtherIP methods: `GetEtherIpId`, `DeleteEtherIpId`.
+
+---
+
+## OpenVPN and SSTP
+
+### SetOpenVpnSstpConfig
+
+Enable or disable the OpenVPN clone server and Microsoft SSTP VPN clone server functions.
+
+<CodeGroup>
+
+```json request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "SetOpenVpnSstpConfig",
+  "params": {
+    "EnableOpenVPN_bool": false,
+    "OpenVPNPortList_str": "openvpnportlist",
+    "EnableSSTP_bool": false
+  }
+}
+```
+
+```json response
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "result": {
+    "EnableOpenVPN_bool": false,
+    "OpenVPNPortList_str": "openvpnportlist",
+    "EnableSSTP_bool": false
+  }
+}
+```
+
+</CodeGroup>
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `EnableOpenVPN_bool` | `boolean` | Enable OpenVPN clone server |
+| `OpenVPNPortList_str` | `string` (ASCII) | UDP ports for OpenVPN, space- or comma-separated (e.g. `"1194, 2001, 2010"`) |
+| `EnableSSTP_bool` | `boolean` | Enable Microsoft SSTP clone server |
+
+### GetOpenVpnSstpConfig
+
+<CodeGroup>
+
+```json request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "GetOpenVpnSstpConfig",
+  "params": {}
+}
+```
+
+```json response
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "result": {
+    "EnableOpenVPN_bool": false,
+    "OpenVPNPortList_str": "openvpnportlist",
+    "EnableSSTP_bool": false
+  }
+}
+```
+
+</CodeGroup>
+
+### MakeOpenVpnConfigFile
+
+Generate a sample `.ovpn` configuration file for OpenVPN clients. The file is returned as a Base64-encoded binary blob that can be decoded and saved.
+
+<CodeGroup>
+
+```json request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "MakeOpenVpnConfigFile",
+  "params": {}
+}
+```
+
+```json response
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "result": {
+    "ServerName_str": "servername",
+    "FilePath_str": "filepath",
+    "Offset_u32": 0,
+    "Buffer_bin": "SGVsbG8gV29ybGQ="
+  }
+}
+```
+
+</CodeGroup>
+
+---
+
+## VPN over ICMP / DNS
+
+Enable VPN tunneling using ICMP or DNS packets for environments where TCP is blocked. This is intended for emergency use only and is not suitable for stable long-term use.
+
+### SetSpecialListener / GetSpecialListener
+
+<CodeGroup>
+
+```json SetSpecialListener request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "SetSpecialListener",
+  "params": {
+    "VpnOverIcmpListener_bool": false,
+    "VpnOverDnsListener_bool": false
+  }
+}
+```
+
+```json GetSpecialListener request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "GetSpecialListener",
+  "params": {}
+}
+```
+
+```json response
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "result": {
+    "VpnOverIcmpListener_bool": false,
+    "VpnOverDnsListener_bool": false
+  }
+}
+```
+
+</CodeGroup>
+
+<Warning>
+  VPN over ICMP and VPN over DNS are intended only for emergency situations. They should not be used for regular VPN operation.
+</Warning>
+
+---
+
+## Dynamic DNS
+
+SoftEther VPN Server includes a built-in Dynamic DNS client that maintains a permanent DNS hostname even when the server's IP address changes.
+
+### GetDDnsClientStatus
+
+<CodeGroup>
+
+```json request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "GetDDnsClientStatus",
+  "params": {}
+}
+```
+
+```json response
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "result": {
+    "Err_IPv4_u32": 0,
+    "ErrStr_IPv4_utf": "errstr_ipv4",
+    "Err_IPv6_u32": 0,
+    "ErrStr_IPv6_utf": "errstr_ipv6",
+    "CurrentHostName_str": "currenthostname",
+    "CurrentFqdn_str": "currentfqdn",
+    "DnsSuffix_str": "dnssuffix",
+    "CurrentIPv4_str": "currentipv4",
+    "CurrentIPv6_str": "currentipv6"
+  }
+}
+```
+
+</CodeGroup>
+
+### ChangeDDnsClientHostname
+
+Change the DDNS hostname. Specify the new hostname in `StrValue_str`.
+
+<CodeGroup>
+
+```json request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "ChangeDDnsClientHostname",
+  "params": {
+    "StrValue_str": "strvalue"
+  }
+}
+```
+
+</CodeGroup>
+
+### GetDDnsInternetSetting / SetDDnsInternetSetting
+
+Configure a proxy server for the DDNS client to use when contacting the DDNS update server.
+
+<CodeGroup>
+
+```json SetDDnsInternetSetting request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "SetDDnsInternetSetting",
+  "params": {
+    "ProxyType_u32": 0,
+    "ProxyHostName_str": "proxyhostname",
+    "ProxyPort_u32": 0,
+    "ProxyUsername_str": "proxyusername",
+    "ProxyPassword_str": "proxypassword"
+  }
+}
+```
+
+```json response
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "result": {
+    "ProxyType_u32": 0,
+    "ProxyHostName_str": "proxyhostname",
+    "ProxyPort_u32": 0,
+    "ProxyUsername_str": "proxyusername",
+    "ProxyPassword_str": "proxypassword"
+  }
+}
+```
+
+</CodeGroup>
+
+| `ProxyType_u32` | Description |
+| --- | --- |
+| `0` | Direct TCP connection |
+| `1` | HTTP proxy |
+| `2` | SOCKS proxy |
+
+---
+
+## VPN Azure
+
+VPN Azure is a cloud relay service operated by SoftEther Corporation that allows VPN clients to connect to servers behind firewalls or NAT without a static public IP address.
+
+### GetAzureStatus / SetAzureStatus
+
+<CodeGroup>
+
+```json GetAzureStatus request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "GetAzureStatus",
+  "params": {}
+}
+```
+
+```json SetAzureStatus request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "SetAzureStatus",
+  "params": {
+    "IsEnabled_bool": false
+  }
+}
+```
+
+```json response
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "result": {
+    "IsEnabled_bool": false,
+    "IsConnected_bool": false
+  }
+}
+```
+
+</CodeGroup>
+
+<Note>
+  The VPN Azure hostname uses the same hostname as the Dynamic DNS setting, but with the domain suffix replaced by `vpnazure.net`. Use `ChangeDDnsClientHostname` to change it.
+</Note>
+
+---
+
+## Keep-alive
+
+### SetKeep / GetKeep
+
+Configure the keep-alive connection that the VPN Server periodically sends to a specified host to maintain NAT/firewall state.
+
+<CodeGroup>
+
+```json SetKeep request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "SetKeep",
+  "params": {
+    "UseKeepConnect_bool": false,
+    "KeepConnectHost_str": "keepconnecthost",
+    "KeepConnectPort_u32": 0,
+    "KeepConnectProtocol_u32": 0,
+    "KeepConnectInterval_u32": 0
+  }
+}
+```
+
+```json GetKeep request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "GetKeep",
+  "params": {}
+}
+```
+
+</CodeGroup>
+
+---
+
+## Syslog
+
+### SetSysLog / GetSysLog
+
+Configure forwarding of VPN Server log entries to a remote syslog server.
+
+<CodeGroup>
+
+```json SetSysLog request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "SetSysLog",
+  "params": {
+    "SaveType_u32": 0,
+    "Hostname_str": "hostname",
+    "Port_u32": 0
+  }
+}
+```
+
+```json GetSysLog request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "GetSysLog",
+  "params": {}
+}
+```
+
+</CodeGroup>
+
+---
+
+## Hub welcome message
+
+### SetHubMsg / GetHubMsg
+
+Set or retrieve the message displayed to VPN Client users when they connect to a Virtual Hub.
+
+<CodeGroup>
+
+```json SetHubMsg request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "SetHubMsg",
+  "params": {
+    "HubName_str": "hubname",
+    "Msg_bin": "SGVsbG8gV29ybGQ="
+  }
+}
+```
+
+```json GetHubMsg request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "GetHubMsg",
+  "params": {
+    "HubName_str": "hubname"
+  }
+}
+```
+
+```json response
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "result": {
+    "HubName_str": "hubname",
+    "Msg_bin": "SGVsbG8gV29ybGQ="
+  }
+}
+```
+
+</CodeGroup>
+
+The `Msg_bin` field is a Base64-encoded string containing the message text (Unicode accepted).
+
+---
+
+## Clustering
+
+Use these APIs to configure a VPN Server cluster. A cluster consists of one controller and multiple member servers.
+
+### SetFarmSetting / GetFarmSetting
+
+<CodeGroup>
+
+```json SetFarmSetting request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "SetFarmSetting",
+  "params": {
+    "ServerType_u32": 0,
+    "NumPort_u32": 0,
+    "Ports_u32": [1, 2, 3],
+    "PublicIp_ip": "192.168.0.1",
+    "ControllerName_str": "controllername",
+    "ControllerPort_u32": 0,
+    "MemberPasswordPlaintext_str": "memberpasswordplaintext",
+    "Weight_u32": 0,
+    "ControllerOnly_bool": false
+  }
+}
+```
+
+</CodeGroup>
+
+| `ServerType_u32` | Description |
+| --- | --- |
+| `0` | Stand-alone server (default) |
+| `1` | Cluster controller |
+| `2` | Cluster member |
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `Weight_u32` | `number` (uint32) | Load balancing weight relative to other members (default 100) |
+| `ControllerOnly_bool` | `boolean` | Controller-only mode: does not accept VPN sessions, only manages members |
+
+### GetFarmInfo / EnumFarmMember / GetFarmConnectionStatus
+
+<CodeGroup>
+
+```json EnumFarmMember request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "EnumFarmMember",
+  "params": {}
+}
+```
+
+```json EnumFarmMember response
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "result": {
+    "NumFarm_u32": 0,
+    "FarmMemberList": [
+      {
+        "Id_u32": 0,
+        "Controller_bool": false,
+        "ConnectedTime_dt": "2024-08-01T12:24:36.123",
+        "Ip_ip": "192.168.0.1",
+        "Hostname_str": "hostname",
+        "Point_u32": 0,
+        "NumSessions_u32": 0,
+        "NumTcpConnections_u32": 0,
+        "NumHubs_u32": 0,
+        "AssignedClientLicense_u32": 0,
+        "AssignedBridgeLicense_u32": 0
+      }
+    ]
+  }
+}
+```
+
+```json GetFarmConnectionStatus request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "GetFarmConnectionStatus",
+  "params": {}
+}
+```
+
+```json GetFarmConnectionStatus response
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "result": {
+    "Ip_ip": "192.168.0.1",
+    "Port_u32": 0,
+    "Online_bool": false,
+    "LastError_u32": 0,
+    "StartedTime_dt": "2024-08-01T12:24:36.123",
+    "FirstConnectedTime_dt": "2024-08-01T12:24:36.123",
+    "CurrentConnectedTime_dt": "2024-08-01T12:24:36.123",
+    "NumTry_u32": 0,
+    "NumConnected_u32": 0,
+    "NumFailed_u32": 0
+  }
+}
+```
+
+</CodeGroup>

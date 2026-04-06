@@ -1,0 +1,227 @@
+---
+title: "Security"
+description: "Configure administrator passwords, TLS certificates, cipher suites, IP access control, certificate revocation, and user authentication methods on SoftEther VPN Server."
+---
+
+SoftEther VPN Server provides multiple layers of security: a strong TLS transport with configurable certificates and ciphers, IP-level access control for the admin interface, certificate revocation lists, and flexible user authentication methods including RADIUS and X.509 client certificates.
+
+## Administrator password
+
+The server administrator password controls access to all server-level management operations. Set it with `vpncmd`:
+
+```text
+VPN Server> ServerPasswordSet
+```
+
+Or use the JSON-RPC API:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "1",
+  "method": "SetServerPassword",
+  "params": {
+    "PlainTextPassword_str": "your-admin-password"
+  }
+}
+```
+
+<Warning>
+Set a strong administrator password immediately after installation. The default installation state may have no password set.
+</Warning>
+
+## TLS/SSL certificates
+
+### Default self-signed certificate
+
+On first run, SoftEther VPN Server automatically generates a self-signed X.509 certificate. You can regenerate it with a custom Common Name (CN) using `vpncmd`:
+
+```text
+VPN Server> ServerCertRegenerate vpn.example.com
+```
+
+Or via the JSON-RPC `RegenerateServerCert` API:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "1",
+  "method": "RegenerateServerCert",
+  "params": {
+    "CN_str": "vpn.example.com"
+  }
+}
+```
+
+### Installing a custom certificate
+
+To replace the self-signed certificate with one issued by a trusted CA, use the `SetServerCert` API. Provide the certificate and private key as Base64-encoded DER values:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "1",
+  "method": "SetServerCert",
+  "params": {
+    "Cert_bin": "<base64-encoded X.509 certificate>",
+    "Key_bin": "<base64-encoded private key>"
+  }
+}
+```
+
+Retrieve the current certificate with `GetServerCert`.
+
+### Cipher suite selection
+
+Control which TLS cipher suites the server accepts:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "1",
+  "method": "SetServerCipher",
+  "params": {
+    "String_str": "AES128-SHA"
+  }
+}
+```
+
+Get the currently active cipher:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "1",
+  "method": "GetServerCipher",
+  "params": {}
+}
+```
+
+SoftEther VPN uses AES-256 and RSA-4096 by default. The Developer Edition enables AES-NI hardware acceleration automatically when the processor supports it.
+
+## IP access control list
+
+The Source IP Address Limit List restricts which client IP addresses are allowed to connect to a Virtual Hub. Rules are evaluated in priority order (lower number = higher priority). Use `SetAcList` to configure rules:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "1",
+  "method": "SetAcList",
+  "params": {
+    "HubName_str": "VPN",
+    "ACList": [
+      {
+        "Id_u32": 1,
+        "Priority_u32": 10,
+        "Deny_bool": false,
+        "Masked_bool": true,
+        "IpAddress_ip": "10.0.0.0",
+        "SubnetMask_ip": "255.255.0.0"
+      },
+      {
+        "Id_u32": 2,
+        "Priority_u32": 100,
+        "Deny_bool": true,
+        "Masked_bool": false,
+        "IpAddress_ip": "0.0.0.0",
+        "SubnetMask_ip": "255.255.255.255"
+      }
+    ]
+  }
+}
+```
+
+The example above allows connections from `10.0.0.0/16` and denies everything else. Retrieve the current list with `GetAcList`.
+
+<Info>
+The IP access control list operates at the Virtual Hub level. Configure it per hub to apply different policies to different hubs on the same server.
+</Info>
+
+## Certificate Revocation List (CRL)
+
+If you authenticate users with X.509 client certificates, you can maintain a Certificate Revocation List to block compromised certificates.
+
+| API | Description |
+|---|---|
+| `AddCrl` | Add a certificate to the revocation list |
+| `DelCrl` | Remove an entry from the CRL |
+| `EnumCrl` | List all revoked certificates |
+| `GetCrl` | Retrieve a specific CRL entry |
+| `SetCrl` | Update an existing CRL entry |
+
+## Trusted CA certificates
+
+To support X.509 client certificate authentication, install the CA certificate that signed the client certificates:
+
+| API | Description |
+|---|---|
+| `AddCa` | Add a trusted CA certificate to a hub |
+| `EnumCa` | List trusted CA certificates |
+| `GetCa` | Retrieve a specific CA certificate |
+| `DeleteCa` | Remove a trusted CA certificate |
+
+## User authentication methods
+
+SoftEther VPN supports multiple authentication methods per user. These are configured on individual user accounts within a Virtual Hub.
+
+<AccordionGroup>
+  <Accordion title="Password authentication">
+    The default method. Set with `UserPasswordSet` in vpncmd or the `SetUser` API. Passwords are stored as salted hashes.
+
+    ```text
+    VPN Server/VPN> UserPasswordSet alice /PASSWORD:strongpass
+    ```
+  </Accordion>
+  <Accordion title="RADIUS authentication">
+    Delegate authentication to an external RADIUS server. Configure the RADIUS endpoint per hub:
+
+    ```text
+    VPN Server/VPN> RadiusSet /SERVER:radius.example.com /PORT:1812 /SECRET:radiussecret /RETRY_INTERVAL:500
+    ```
+
+    Or use the `SetHubRadius` / `GetHubRadius` JSON-RPC APIs. Users authenticating via RADIUS must have their auth type set to RADIUS in their user record.
+  </Accordion>
+  <Accordion title="X.509 client certificate authentication">
+    Require users to present a client certificate signed by a trusted CA. Install the CA with `AddCa`, then set the user's authentication type to certificate. The Developer Edition supports certificate authentication for all VPN protocols; the Stable Edition supports it for SSL-VPN only.
+  </Accordion>
+  <Accordion title="NT domain / Active Directory authentication">
+    Authenticate against a Windows NT domain or Active Directory. Requires the VPN Server to be able to reach a domain controller.
+  </Accordion>
+</AccordionGroup>
+
+## Packet logging for compliance and audit
+
+Packet logging captures per-packet data for each VPN session, providing a detailed audit trail. Enable and configure it per hub:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "1",
+  "method": "SetHubLog",
+  "params": {
+    "HubName_str": "VPN",
+    "SaveSecurityLog_bool": true,
+    "SecurityLogSwitchType_u32": 4,
+    "SavePacketLog_bool": true,
+    "PacketLogSwitchType_u32": 4,
+    "PacketLogConfig_u32": [1, 1, 1, 1, 1, 1, 1, 1]
+  }
+}
+```
+
+`SecurityLogSwitchType_u32` and `PacketLogSwitchType_u32` value `4` means daily rotation. See [Logging](/admin/logging) for full details.
+
+## Keep-alive connection function
+
+SoftEther VPN includes a keep-alive function that periodically sends UDP or ICMP packets to a public internet host. This prevents NAT tables and stateful firewalls from expiring idle VPN connections.
+
+Configure it with the `SetKeep` / `GetKeep` JSON-RPC APIs.
+
+## VPN Azure security considerations
+
+VPN Azure is SoftEther's relay service for servers behind NAT. If you enable it (`SetAzureStatus`), your VPN Server registers with the `vpnazure.net` relay.
+
+<Note>
+VPN Azure relays encrypted VPN traffic but does not decrypt it. However, relying on a third-party relay adds an external dependency. Disable VPN Azure (`SetAzureStatus` with `IsEnabled_bool: false`) if your server has a public IP address and you do not need the relay.
+</Note>

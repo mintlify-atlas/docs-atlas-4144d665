@@ -1,0 +1,282 @@
+---
+title: "Users and Groups"
+description: "Manage users and groups within a Virtual Hub, configure authentication methods, and set per-user policies."
+---
+
+Every user account in SoftEther VPN belongs to a specific **Virtual Hub**. When a VPN client connects and authenticates, it is authenticated against the user database of the hub it is connecting to. There is no global user database shared across hubs — each hub's user list is independent.
+
+Groups provide a way to assign policies to multiple users at once. A user can belong to one group within a hub, and policies applied to the group are inherited by all members.
+
+## Creating users
+
+<Tabs>
+  <Tab title="vpncmd">
+    Switch to the target hub first, then use `UserCreate`:
+
+    ```text
+    vpncmd localhost /SERVER /HUB:MyHub /CMD UserCreate alice /GROUP:developers /REALNAME:"Alice Smith" /NOTE:"Engineering team"
+    ```
+
+    Set the user's password:
+
+    ```text
+    UserPasswordSet alice /PASSWORD:correct-horse-battery-staple
+    ```
+
+    List all users in the hub:
+
+    ```text
+    UserList
+    ```
+
+    View details for a specific user:
+
+    ```text
+    UserGet alice
+    ```
+  </Tab>
+  <Tab title="JSON-RPC">
+    Call `CreateUser`:
+
+    ```json
+    {
+      "jsonrpc": "2.0",
+      "id": "1",
+      "method": "CreateUser",
+      "params": {
+        "HubName_str": "MyHub",
+        "Name_str": "alice",
+        "GroupName_str": "developers",
+        "RealName_utf": "Alice Smith",
+        "Note_utf": "Engineering team",
+        "AuthType_u32": 1,
+        "Auth_Password_str": "correct-horse-battery-staple"
+      }
+    }
+    ```
+
+    `AuthType_u32` values are described in the authentication methods section below.
+  </Tab>
+</Tabs>
+
+## Authentication methods
+
+SoftEther VPN supports multiple authentication methods per user. Each user has exactly one method configured.
+
+<AccordionGroup>
+  <Accordion title="Password authentication (AuthType 1)">
+    The user provides a username and password. The server compares a hash of the provided password against the stored hash. This is the simplest method and requires no external infrastructure.
+
+    ```text
+    # Set or update a user's password
+    Hub MyHub
+    UserPasswordSet alice /PASSWORD:newpassword
+    ```
+
+    Via JSON-RPC, set `AuthType_u32` to `1` and provide `Auth_Password_str` when calling `CreateUser` or `SetUser`.
+  </Accordion>
+
+  <Accordion title="RADIUS authentication (AuthType 2)">
+    The server forwards the username and password to an external RADIUS server for validation. This lets you integrate with existing directory services such as Microsoft Active Directory (via NPS), FreeRADIUS, or any RFC 2865-compliant RADIUS server.
+
+    **Configure the RADIUS server for the hub:**
+
+    ```text
+    Hub MyHub
+    RadiusServerSet /SERVER:radius.example.com /PORT:1812 /SECRET:sharedsecret /RETRYINTERVAL:500 /RETRIES:3
+    ```
+
+    Via JSON-RPC, call `SetHubRadius`:
+
+    ```json
+    {
+      "jsonrpc": "2.0",
+      "id": "1",
+      "method": "SetHubRadius",
+      "params": {
+        "HubName_str": "MyHub",
+        "RadiusServerName_str": "radius.example.com",
+        "RadiusPort_u32": 1812,
+        "RadiusSecret_str": "sharedsecret",
+        "RadiusRetryInterval_u32": 500
+      }
+    }
+    ```
+
+    **Set a user to use RADIUS auth:**
+
+    ```text
+    UserRadiusSet alice
+    ```
+
+    Via JSON-RPC, set `AuthType_u32` to `2` and omit the password fields in `CreateUser` / `SetUser`.
+
+    <Tip>
+    SoftEther VPN can optionally assign VLAN IDs to sessions based on RADIUS attributes. Enable this with the `AssignVLanIdByRadiusAttribute` hub extended option.
+    </Tip>
+  </Accordion>
+
+  <Accordion title="NT Domain authentication (AuthType 3)">
+    The server authenticates users against a Windows NT domain or Active Directory domain controller using NTLM. This method is available on Windows deployments where the VPN Server host is joined to the domain.
+
+    **Set a user to use NT Domain auth:**
+
+    ```text
+    Hub MyHub
+    UserNTLMSet alice
+    ```
+
+    Via JSON-RPC, set `AuthType_u32` to `3` in `CreateUser` / `SetUser`.
+  </Accordion>
+
+  <Accordion title="Certificate (X.509) authentication (AuthType 4)">
+    The client presents an X.509 certificate during the TLS handshake. The server checks that the certificate is signed by one of the trusted CA certificates registered on the hub and that the certificate has not been revoked.
+
+    **Add a trusted CA certificate to the hub:**
+
+    ```text
+    Hub MyHub
+    CAAdd /LOADCERT:ca-cert.cer
+    ```
+
+    Via JSON-RPC, call `AddCa` with the DER-encoded certificate in base64.
+
+    **Associate a specific certificate with a user:**
+
+    ```text
+    UserCertSet alice /LOADCERT:alice-cert.cer
+    ```
+
+    Via JSON-RPC, set `AuthType_u32` to `4` and provide the certificate in `Auth_ClientCert_CertData_bin` when calling `CreateUser` / `SetUser`.
+
+    **Manage the certificate revocation list (CRL):**
+
+    ```text
+    # Add a revoked certificate by serial number or hash
+    CRLAdd /SERIAL:01234567
+    CRLList
+    ```
+
+    Via JSON-RPC: `AddCrl`, `EnumCrl`, `DelCrl`.
+
+    <Note>
+    Certificate authentication in the Developer Edition supports ECDSA certificates in addition to RSA. The Stable Edition supports certificate auth for SSL-VPN connections only.
+    </Note>
+  </Accordion>
+</AccordionGroup>
+
+## User policy settings
+
+Each user can have a **policy** that overrides hub-level defaults. Policies control per-session resource limits and access constraints.
+
+```text
+# Set maximum simultaneous sessions for a user
+UserPolicySet alice /NAME:MaxConnection /VALUE:2
+
+# Set an upload bandwidth limit (bps)
+UserPolicySet alice /NAME:MaxUploadMbps /VALUE:10
+
+# Set a session timeout (seconds)
+UserPolicySet alice /NAME:TimeOut /VALUE:3600
+```
+
+<Info>
+Policy settings are applied per VPN session. When a user has no explicit policy value set, the hub's default policy applies. You can view default policy values with the `GetDefaultHubAdminOptions` JSON-RPC method.
+</Info>
+
+## Creating and managing groups
+
+Groups let you apply shared policies to a set of users. A user can belong to at most one group per hub.
+
+<Tabs>
+  <Tab title="vpncmd">
+    ```text
+    Hub MyHub
+
+    # Create a group
+    GroupCreate developers /REALNAME:"Developer Team" /NOTE:"Engineering staff"
+
+    # Add a user to the group (set at user creation or update time)
+    UserEdit alice /GROUP:developers
+
+    # List all groups
+    GroupList
+
+    # View group details
+    GroupGet developers
+    ```
+  </Tab>
+  <Tab title="JSON-RPC">
+    Create a group with `CreateGroup`:
+
+    ```json
+    {
+      "jsonrpc": "2.0",
+      "id": "1",
+      "method": "CreateGroup",
+      "params": {
+        "HubName_str": "MyHub",
+        "Name_str": "developers",
+        "RealName_utf": "Developer Team",
+        "Note_utf": "Engineering staff"
+      }
+    }
+    ```
+
+    Assign a user to the group by setting `GroupName_str` in `SetUser`:
+
+    ```json
+    {
+      "jsonrpc": "2.0",
+      "id": "1",
+      "method": "SetUser",
+      "params": {
+        "HubName_str": "MyHub",
+        "Name_str": "alice",
+        "GroupName_str": "developers"
+      }
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Deleting users and groups
+
+```text
+Hub MyHub
+
+# Delete a user
+UserDelete alice
+
+# Delete a group (users in the group are not deleted)
+GroupDelete developers
+```
+
+Via JSON-RPC: `DeleteUser` and `DeleteGroup`.
+
+<Warning>
+Deleting a group does not delete the users in it, but those users will no longer have a group assignment. Any group-level policy they inherited will fall back to hub defaults.
+</Warning>
+
+## User management reference
+
+| vpncmd command | JSON-RPC method | Description |
+|---------------|-----------------|-------------|
+| `UserCreate` | `CreateUser` | Create a new user |
+| `UserEdit` | `SetUser` | Modify an existing user |
+| `UserGet` | `GetUser` | Get user details |
+| `UserDelete` | `DeleteUser` | Delete a user |
+| `UserList` | `EnumUser` | List all users in the hub |
+| `UserPasswordSet` | `SetUser` (AuthType 1) | Set password auth |
+| `UserRadiusSet` | `SetUser` (AuthType 2) | Set RADIUS auth |
+| `UserNTLMSet` | `SetUser` (AuthType 3) | Set NT Domain auth |
+| `UserCertSet` | `SetUser` (AuthType 4) | Set certificate auth |
+| `RadiusServerSet` | `SetHubRadius` | Configure RADIUS server |
+| `GroupCreate` | `CreateGroup` | Create a group |
+| `GroupEdit` | `SetGroup` | Modify a group |
+| `GroupDelete` | `DeleteGroup` | Delete a group |
+| `GroupList` | `EnumGroup` | List all groups |
+| `CAAdd` | `AddCa` | Add trusted CA cert |
+| `CAList` | `EnumCa` | List trusted CA certs |
+| `CRLAdd` | `AddCrl` | Add CRL entry |
+| `CRLList` | `EnumCrl` | List CRL entries |

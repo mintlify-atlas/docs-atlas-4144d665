@@ -1,0 +1,193 @@
+---
+title: "Logging"
+description: "SoftEther VPN Server records server events, security events, and per-packet data per Virtual Hub. Configure log types, rotation, file locations, and syslog forwarding."
+---
+
+SoftEther VPN Server maintains three categories of logs, each serving a different purpose. Logs are organized per Virtual Hub and can be forwarded to an external syslog server for centralized collection.
+
+## Log types
+
+| Log type | Scope | Content |
+|---|---|---|
+| **Server log** | Entire server | Startup, shutdown, listener events, cluster events |
+| **Security log** | Per Virtual Hub | Authentication events, session connect/disconnect, admin operations |
+| **Packet log** | Per Virtual Hub | Per-packet capture at configurable granularity |
+
+## Log file location
+
+By default, SoftEther VPN writes all log files to the same directory as the `vpnserver`, `vpnbridge`, or `vpnclient` binary.
+
+When building from source, you can change the root log directory at compile time by setting the `SE_LOGDIR` CMake variable:
+
+```bash
+CMAKE_FLAGS="-DSE_LOGDIR=/var/log/softether" ./configure
+make -C build && make -C build install
+```
+
+<Info>
+When using the official Docker image, mount a volume at `/var/log/softether` to persist log files across container restarts:
+
+```bash
+docker run ... -v softetherlogs:/var/log/softether softethervpn/vpnserver:stable
+```
+</Info>
+
+## Configuring logging per hub
+
+Use the `SetHubLog` API to enable or disable security and packet logging for a hub, choose which packet types to capture, and set the log file rotation schedule.
+
+### JSON-RPC: SetHubLog
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "1",
+  "method": "SetHubLog",
+  "params": {
+    "HubName_str": "VPN",
+    "SaveSecurityLog_bool": true,
+    "SecurityLogSwitchType_u32": 4,
+    "SavePacketLog_bool": true,
+    "PacketLogSwitchType_u32": 4,
+    "PacketLogConfig_u32": [1, 1, 1, 0, 1, 0, 0, 1]
+  }
+}
+```
+
+Retrieve the current settings with `GetHubLog`.
+
+### Log rotation schedule
+
+Both `SecurityLogSwitchType_u32` and `PacketLogSwitchType_u32` accept the following values:
+
+| Value | Rotation frequency |
+|---|---|
+| `0` | No rotation (single file) |
+| `1` | Every second |
+| `2` | Every minute |
+| `3` | Every hour |
+| `4` | Every day |
+| `5` | Every month |
+
+Daily rotation (`4`) is recommended for production systems. It produces one file per day per hub, making it straightforward to archive or purge old logs.
+
+### Packet log configuration
+
+`PacketLogConfig_u32` is an array of 8 values controlling what is captured for each packet type. The indices map as follows:
+
+| Index | Packet type |
+|---|---|
+| 0 | TCP connection log |
+| 1 | TCP packet log (all TCP packets) |
+| 2 | DHCP packet log |
+| 3 | UDP packet log |
+| 4 | ICMP packet log |
+| 5 | IP packet log |
+| 6 | ARP packet log |
+| 7 | Ethernet packet log |
+
+Each value controls the capture level:
+
+| Value | Meaning |
+|---|---|
+| `0` | Do not save |
+| `1` | Save header only |
+| `2` | Save full payload |
+
+<Tip>
+For compliance auditing, set all values to `1` (header only). Full payload capture (`2`) produces very large log files and should be used only for short-term troubleshooting.
+</Tip>
+
+## Listing log files
+
+Use the `EnumLogFile` API to get a list of all log files currently stored on the server. In server admin mode, all hub logs and the server log are visible. In hub admin mode, only the current hub's logs are accessible.
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "1",
+  "method": "EnumLogFile",
+  "params": {}
+}
+```
+
+Response fields:
+
+| Field | Type | Description |
+|---|---|---|
+| `ServerName_str` | string | Name of the server that owns the log |
+| `FilePath_str` | string | Relative file path on the server |
+| `FileSize_u32` | uint32 | File size in bytes |
+| `UpdatedTime_dt` | Date | Last write timestamp |
+
+## Reading log file content
+
+Download a log file in chunks using the `ReadLogFile` API. Specify the file path from `EnumLogFile` and increment `Offset_u32` with each call to page through the file:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "1",
+  "method": "ReadLogFile",
+  "params": {
+    "FilePath_str": "server_log/vpn_20260101.log",
+    "Offset_u32": 0
+  }
+}
+```
+
+The response returns a Base64-encoded `Buffer_bin` field containing the file content starting at the given offset. Call repeatedly with increasing offsets until the returned buffer is empty.
+
+## Syslog forwarding
+
+Forward VPN Server logs to a remote syslog collector over UDP using the `SetSysLog` API:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "1",
+  "method": "SetSysLog",
+  "params": {
+    "SaveType_u32": 3,
+    "Hostname_str": "syslog.example.com",
+    "Port_u32": 514
+  }
+}
+```
+
+`SaveType_u32` controls what is forwarded:
+
+| Value | Forwarded data |
+|---|---|
+| `0` | Disabled (do not use syslog) |
+| `1` | Server log only |
+| `2` | Server log and Virtual Hub security logs |
+| `3` | Server log, security logs, and packet logs |
+
+Retrieve the current syslog configuration with `GetSysLog`:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "1",
+  "method": "GetSysLog",
+  "params": {}
+}
+```
+
+<Note>
+Syslog forwarding uses UDP. There is no delivery guarantee. For environments that require guaranteed log delivery, mount persistent storage for the local log files and use a separate log shipping agent.
+</Note>
+
+## Flushing logs to disk
+
+SoftEther VPN buffers some configuration and log data in memory. To ensure all volatile data is written to disk immediately (for example, before taking a backup), call the `Flush` API:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "1",
+  "method": "Flush",
+  "params": {}
+}
+```

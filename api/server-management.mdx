@@ -1,0 +1,519 @@
+---
+title: "Server Management API"
+description: "APIs for managing VPN Server connectivity, certificates, ciphers, configuration files, and server lifecycle."
+---
+
+These APIs operate at the entire-server level and require **VPN Server admin mode** (empty `X-VPNADMIN-HUBNAME` header). See [Authentication](/api/authentication) for header details.
+
+## Test
+
+Verify connectivity to the JSON-RPC endpoint. The server converts the input integer to a string and returns it.
+
+<CodeGroup>
+
+```json request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "Test",
+  "params": {
+    "IntValue_u32": 0
+  }
+}
+```
+
+```json response
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "result": {
+    "IntValue_u32": 0,
+    "Int64Value_u64": 0,
+    "StrValue_str": "strvalue",
+    "UniStrValue_utf": "unistrvalue"
+  }
+}
+```
+
+</CodeGroup>
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `IntValue_u32` | `number` (uint32) | Input integer |
+| `StrValue_str` | `string` (ASCII) | Server echoes the integer as a string |
+
+---
+
+## GetServerInfo
+
+Get version, build, host name, server type, and operating system details for the connected VPN Server or VPN Bridge.
+
+<CodeGroup>
+
+```json request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "GetServerInfo",
+  "params": {}
+}
+```
+
+```json response
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "result": {
+    "ServerProductName_str": "serverproductname",
+    "ServerVersionString_str": "serverversionstring",
+    "ServerBuildInfoString_str": "serverbuildinfostring",
+    "ServerVerInt_u32": 0,
+    "ServerBuildInt_u32": 0,
+    "ServerHostName_str": "serverhostname",
+    "ServerType_u32": 0,
+    "ServerBuildDate_dt": "2024-08-01T12:24:36.123",
+    "ServerFamilyName_str": "serverfamilyname",
+    "OsType_u32": 0,
+    "OsServicePack_u32": 0,
+    "OsSystemName_str": "ossystemname",
+    "OsProductName_str": "osproductname",
+    "OsVendorName_str": "osvendorname",
+    "OsVersion_str": "osversion",
+    "KernelName_str": "kernelname",
+    "KernelVersion_str": "kernelversion"
+  }
+}
+```
+
+</CodeGroup>
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `ServerType_u32` | `number` (enum) | `0`: Stand-alone, `1`: Farm controller, `2`: Farm member |
+| `ServerBuildDate_dt` | `Date` | Build date and time |
+| `OsType_u32` | `number` (enum) | OS type code (e.g. `3100` = Linux, `2702` = Windows 10) |
+
+---
+
+## GetServerStatus
+
+Retrieve real-time statistics including session counts, hub counts, traffic bytes, and OS memory usage.
+
+<CodeGroup>
+
+```json request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "GetServerStatus",
+  "params": {}
+}
+```
+
+```json response
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "result": {
+    "ServerType_u32": 0,
+    "NumTcpConnections_u32": 0,
+    "NumTcpConnectionsLocal_u32": 0,
+    "NumTcpConnectionsRemote_u32": 0,
+    "NumHubTotal_u32": 0,
+    "NumHubStandalone_u32": 0,
+    "NumHubStatic_u32": 0,
+    "NumHubDynamic_u32": 0,
+    "NumSessionsTotal_u32": 0,
+    "NumSessionsLocal_u32": 0,
+    "NumSessionsRemote_u32": 0,
+    "NumMacTables_u32": 0,
+    "NumIpTables_u32": 0,
+    "NumUsers_u32": 0,
+    "NumGroups_u32": 0,
+    "Recv.UnicastBytes_u64": 0,
+    "Recv.UnicastCount_u64": 0,
+    "Send.UnicastBytes_u64": 0,
+    "Send.UnicastCount_u64": 0,
+    "CurrentTime_dt": "2024-08-01T12:24:36.123",
+    "StartTime_dt": "2024-08-01T12:24:36.123",
+    "TotalMemory_u64": 0,
+    "UsedMemory_u64": 0,
+    "FreeMemory_u64": 0
+  }
+}
+```
+
+</CodeGroup>
+
+---
+
+## CreateListener
+
+Create a new TCP listener port. The server immediately begins accepting connections on the specified port once the listener is enabled.
+
+<CodeGroup>
+
+```json request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "CreateListener",
+  "params": {
+    "Port_u32": 0,
+    "Enable_bool": false
+  }
+}
+```
+
+```json response
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "result": {
+    "Port_u32": 0,
+    "Enable_bool": false
+  }
+}
+```
+
+</CodeGroup>
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `Port_u32` | `number` (uint32) | TCP port number (1–65535) |
+| `Enable_bool` | `boolean` | `true` to start listening immediately |
+
+---
+
+## EnumListener
+
+List all TCP listeners registered on the server, along with their enabled state and whether an error has occurred.
+
+<CodeGroup>
+
+```json request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "EnumListener",
+  "params": {}
+}
+```
+
+```json response
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "result": {
+    "ListenerList": [
+      {
+        "Ports_u32": 0,
+        "Enables_bool": false,
+        "Errors_bool": false
+      }
+    ]
+  }
+}
+```
+
+</CodeGroup>
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `Ports_u32` | `number` (uint32) | TCP port number |
+| `Enables_bool` | `boolean` | Whether the listener is active |
+| `Errors_bool` | `boolean` | Whether the listener has encountered an error |
+
+---
+
+## DeleteListener
+
+Delete a TCP listener. If the listener is running, it stops before being removed.
+
+<CodeGroup>
+
+```json request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "DeleteListener",
+  "params": {
+    "Port_u32": 0
+  }
+}
+```
+
+```json response
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "result": {
+    "Port_u32": 0,
+    "Enable_bool": false
+  }
+}
+```
+
+</CodeGroup>
+
+---
+
+## EnableListener
+
+Enable or disable an existing TCP listener without deleting it.
+
+<CodeGroup>
+
+```json request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "EnableListener",
+  "params": {
+    "Port_u32": 0,
+    "Enable_bool": false
+  }
+}
+```
+
+```json response
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "result": {
+    "Port_u32": 0,
+    "Enable_bool": false
+  }
+}
+```
+
+</CodeGroup>
+
+---
+
+## SetServerPassword
+
+Set the VPN Server administrator password. Requires server admin privileges.
+
+<CodeGroup>
+
+```json request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "SetServerPassword",
+  "params": {
+    "PlainTextPassword_str": "plaintextpassword"
+  }
+}
+```
+
+```json response
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "result": {
+    "PlainTextPassword_str": "plaintextpassword"
+  }
+}
+```
+
+</CodeGroup>
+
+---
+
+## SetServerCert / GetServerCert
+
+Set or get the SSL certificate and private key used by the VPN Server for TLS connections. Certificates must be X.509 format encoded as Base64.
+
+<CodeGroup>
+
+```json SetServerCert request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "SetServerCert",
+  "params": {
+    "Cert_bin": "SGVsbG8gV29ybGQ=",
+    "Key_bin": "SGVsbG8gV29ybGQ="
+  }
+}
+```
+
+```json GetServerCert request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "GetServerCert",
+  "params": {}
+}
+```
+
+```json response
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "result": {
+    "Cert_bin": "SGVsbG8gV29ybGQ=",
+    "Key_bin": "SGVsbG8gV29ybGQ="
+  }
+}
+```
+
+</CodeGroup>
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `Cert_bin` | `string` (Base64) | X.509 certificate body |
+| `Key_bin` | `string` (Base64) | Private key body |
+
+---
+
+## GetServerCipher / SetServerCipher
+
+Get or set the SSL cipher algorithm used for VPN communication. Specify the algorithm name as a string (e.g. `"AES128-SHA"`).
+
+<CodeGroup>
+
+```json GetServerCipher request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "GetServerCipher",
+  "params": {}
+}
+```
+
+```json SetServerCipher request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "SetServerCipher",
+  "params": {
+    "String_str": "string"
+  }
+}
+```
+
+```json response
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "result": {
+    "String_str": "string"
+  }
+}
+```
+
+</CodeGroup>
+
+---
+
+## RebootServer
+
+Restart the VPN Server service. All current VPN sessions will be disconnected.
+
+<CodeGroup>
+
+```json request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "RebootServer",
+  "params": {}
+}
+```
+
+</CodeGroup>
+
+<Warning>
+  This disconnects all active VPN sessions immediately. Use `Flush` first to save volatile configuration data before rebooting.
+</Warning>
+
+---
+
+## GetCaps
+
+Retrieve a list of server capability flags that indicate which features are available on the running VPN Server build.
+
+<CodeGroup>
+
+```json request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "GetCaps",
+  "params": {}
+}
+```
+
+</CodeGroup>
+
+---
+
+## GetConfig / SetConfig
+
+Read or write the full VPN Server configuration file (`vpn_server.config`) as a text string. Use `GetConfig` to take configuration backups and `SetConfig` to restore them.
+
+<CodeGroup>
+
+```json GetConfig request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "GetConfig",
+  "params": {}
+}
+```
+
+```json SetConfig request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "SetConfig",
+  "params": {
+    "FileName_str": "vpn_server.config",
+    "Buffer_bin": "SGVsbG8gV29ybGQ="
+  }
+}
+```
+
+</CodeGroup>
+
+<Note>
+  After calling `SetConfig`, the server applies the new configuration and may restart automatically.
+</Note>
+
+---
+
+## Flush
+
+Force the VPN Server to immediately write all in-memory configuration data to the disk config file. Normally, the server writes to disk every 300 seconds (5 minutes).
+
+<CodeGroup>
+
+```json request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "Flush",
+  "params": {}
+}
+```
+
+```json response
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "result": {
+    "IntValue_u32": 0,
+    "Int64Value_u64": 0,
+    "StrValue_str": "strvalue",
+    "UniStrValue_utf": "unistrvalue"
+  }
+}
+```
+
+</CodeGroup>
+
+The `IntValue_u32` field in the response contains the number of bytes written to the configuration file.

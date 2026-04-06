@@ -1,0 +1,145 @@
+---
+title: "VPN Client"
+description: "Connect to a SoftEther VPN Server using the dedicated SoftEther VPN Client, which supports the SSL-VPN protocol alongside a virtual network adapter on Windows, Linux, and macOS."
+---
+
+SoftEther VPN Client is the dedicated client program for the SoftEther SSL-VPN protocol. Unlike generic OpenVPN or IPsec clients, it communicates over HTTPS (port 443 by default), letting it pass through NATs and strict firewalls with minimal configuration.
+
+When connected, the client creates a virtual network interface (a virtual NIC) on the local machine. Traffic sent through this adapter is tunneled to the remote Virtual Hub, making the machine appear as if it is directly attached to the remote LAN.
+
+## Supported platforms
+
+| Platform | Notes |
+|---|---|
+| Windows | GUI (VPN Client Manager) and CLI (`vpncmd`) |
+| Linux | CLI only via `vpncmd` |
+| macOS | CLI only via `vpncmd` |
+
+## Starting the client daemon
+
+<Tabs>
+  <Tab title="Linux / macOS">
+    ```bash
+    vpnclient start
+    ```
+
+    To stop the service:
+
+    ```bash
+    vpnclient stop
+    ```
+  </Tab>
+  <Tab title="Docker">
+    The official container image ships `vpnclient` alongside `vpnserver`. Run a dedicated client container with:
+
+    ```bash
+    docker build --target vpnclient -t softethervpn-client:latest .
+    ```
+
+    Or exec into a running server container to use the client tools:
+
+    ```bash
+    docker exec -it softether-vpn-server vpncmd localhost /client
+    ```
+  </Tab>
+</Tabs>
+
+<Note>
+The `vpnclient` process must be running before you can manage connections with `vpncmd`.
+</Note>
+
+## Configuring with vpncmd
+
+Once the daemon is running, connect to it using `vpncmd` in **Client mode**:
+
+```bash
+vpncmd /CLIENT localhost
+```
+
+You will enter an interactive shell where all client management commands are available.
+
+### Key client commands
+
+| Command | Description |
+|---|---|
+| `AccountCreate` | Create a new VPN connection profile |
+| `AccountSet` | Set the target server hostname, port, and hub |
+| `AccountPasswordSet` | Set the authentication password for an account |
+| `AccountConnect` | Initiate a VPN connection for an account |
+| `AccountDisconnect` | Disconnect an active VPN session |
+| `AccountStatusGet` | Display the current connection status of an account |
+| `AccountStartupSet` | Mark an account to connect automatically on daemon start |
+| `AccountList` | List all configured connection profiles |
+| `NicCreate` | Create a virtual network adapter |
+| `NicList` | List all virtual network adapters |
+
+## Complete working example
+
+The following session creates a profile called `homevpn`, connects it to a remote server, and enables auto-connect on startup.
+
+```bash
+# Start the interactive client shell
+vpncmd localhost /client
+
+# Create an account (profile) named homevpn
+VPN Client> AccountCreate homevpn /NICNAME:vpn /HUB:VPN /USERNAME:myuser /SERVER:192.168.1.1:443
+
+# Set the target server and hub
+VPN Client> AccountSet homevpn /SERVER:192.168.1.1:443 /HUB:VPN
+
+# Set the password
+VPN Client> AccountPasswordSet homevpn /PASSWORD:verysecurepassword /TYPE:standard
+
+# Connect
+VPN Client> AccountConnect homevpn
+
+# Automatically reconnect whenever the daemon starts
+VPN Client> AccountStartupSet homevpn
+
+# Check connection status
+VPN Client> AccountStatusGet homevpn
+```
+
+This example is drawn directly from the official container documentation.
+
+## Virtual network adapter
+
+When a VPN session is established, the client creates a virtual NIC on the local system. On Linux this typically appears as a `tap` device; on Windows it appears as a software Ethernet adapter in Device Manager.
+
+All traffic sent to this adapter is encapsulated in SSL and forwarded to the Virtual Hub on the server. The adapter receives an IP address either from the hub's SecureNAT DHCP server or from a DHCP server on the bridged physical network.
+
+<Tip>
+On Linux you can inspect the virtual NIC with `ip addr` or `ifconfig` once a session is active.
+</Tip>
+
+## Using the GUI on Windows
+
+Windows users can manage VPN Client graphically with **VPN Client Manager**. Download it from the [official SoftEther download page](https://www.softether-download.com/).
+
+The GUI provides the same operations as `vpncmd`: creating accounts, setting passwords, connecting, and viewing status — all without a command line.
+
+<Warning>
+Some antivirus software including Microsoft Defender may flag the SoftEther VPN Client executable as malicious. This is a false positive. Verify that your download is from an official source and consult `ANTIVIRUS.md` in the repository for resolution steps.
+</Warning>
+
+## Docker example (full workflow)
+
+```bash
+# Launch the server container
+docker run -d --rm --name softether-vpn-server \
+  -v softetherdata:/var/lib/softether \
+  -v softetherlogs:/var/log/softether \
+  -p 443:443/tcp -p 5555:5555/tcp \
+  --cap-add NET_ADMIN \
+  softethervpn/vpnserver:stable
+
+# Open a vpncmd shell in client mode against the running container
+docker exec -it softether-vpn-server vpncmd localhost /client
+
+# Inside the shell:
+VPN Client> AccountCreate homevpn /NICNAME:vpn /HUB:VPN /USERNAME:myuser /SERVER:192.168.1.1:443
+VPN Client> AccountPasswordSet homevpn /PASSWORD:verysecurepassword /TYPE:standard
+VPN Client> AccountConnect homevpn
+VPN Client> AccountStartupSet homevpn
+VPN Client> AccountStatusGet homevpn
+```

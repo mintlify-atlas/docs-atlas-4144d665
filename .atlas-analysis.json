@@ -1,0 +1,113 @@
+{
+  "projectType": "infrastructure",
+  "projectName": "SoftEther VPN",
+  "projectDescription": "An open-source, cross-platform, multi-protocol VPN software that supports SSL-VPN, WireGuard, OpenVPN, IPsec, L2TP, MS-SSTP, L2TPv3, and EtherIP from a single server.",
+  "theme": "aspen",
+  "primaryColor": "#fb6c24",
+  "lightColor": "#fba224",
+  "darkColor": "#2f2e6d",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "installation/linux",
+              "installation/windows",
+              "installation/docker"
+            ]
+          },
+          {
+            "group": "Server Setup",
+            "pages": [
+              "server/overview",
+              "server/virtual-hubs",
+              "server/users-and-groups",
+              "server/clustering"
+            ]
+          },
+          {
+            "group": "VPN Protocols",
+            "pages": [
+              "protocols/ssl-vpn",
+              "protocols/wireguard",
+              "protocols/openvpn",
+              "protocols/ipsec-l2tp",
+              "protocols/special-listeners"
+            ]
+          },
+          {
+            "group": "Client & Bridge",
+            "pages": [
+              "client/overview",
+              "bridge/overview"
+            ]
+          },
+          {
+            "group": "Administration",
+            "pages": [
+              "admin/vpncmd",
+              "admin/web-console",
+              "admin/security",
+              "admin/logging"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "JSON-RPC API",
+            "pages": [
+              "api/overview",
+              "api/authentication",
+              "api/server-management",
+              "api/hub-management",
+              "api/user-session-management",
+              "api/network-protocols",
+              "api/client-libraries"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Multi-protocol VPN server supporting SSL-VPN, WireGuard, OpenVPN, IPsec, L2TP, MS-SSTP, L2TPv3, and EtherIP",
+    "Cross-platform: runs on Windows, Linux, macOS, FreeBSD, and Solaris",
+    "VPN over ICMP and VPN over DNS for bypassing restrictive firewalls",
+    "Built-in dynamic DNS and NAT-traversal — no static IP required",
+    "JSON-RPC API suite for programmatic server management",
+    "HTML5 web administration console",
+    "AES-256 and RSA-4096 encryption with RADIUS/certificate authentication",
+    "SecureNAT with virtual NAT and DHCP server",
+    "Clustering support for high-availability deployments",
+    "Docker container support (Alpine-based, ~15MB image)"
+  ],
+  "publicApiSurface": [
+    "POST /api/ — JSON-RPC 2.0 entry point",
+    "Test — Test RPC function",
+    "GetServerInfo — Get server information",
+    "GetServerStatus — Get current server status",
+    "CreateHub / SetHub / GetHub / DeleteHub — Virtual Hub management",
+    "CreateUser / SetUser / GetUser / DeleteUser — User management",
+    "CreateGroup / SetGroup / GetGroup / DeleteGroup — Group management",
+    "EnumSession / DeleteSession — VPN session management",
+    "SetIPsecServices / GetIPsecServices — IPsec configuration",
+    "SetOpenVpnSstpConfig / GetOpenVpnSstpConfig — OpenVPN/SSTP configuration",
+    "EnableSecureNAT / DisableSecureNAT — SecureNAT control",
+    "SetFarmSetting / GetFarmSetting — Cluster configuration",
+    "AddLocalBridge / DeleteLocalBridge / EnumLocalBridge — Local bridge management",
+    "GetDDnsClientStatus / ChangeDDnsClientHostname — Dynamic DNS",
+    "SetSpecialListener / GetSpecialListener — VPN over ICMP/DNS",
+    "vpnserver start/stop — VPN Server daemon",
+    "vpnclient start/stop — VPN Client daemon",
+    "vpnbridge start/stop — VPN Bridge daemon",
+    "vpncmd — Command line management utility"
+  ]
+}

@@ -1,0 +1,289 @@
+---
+title: "Virtual Hubs"
+description: "Create and configure Virtual Hubs — the virtual Ethernet switches at the core of every SoftEther VPN deployment."
+---
+
+A Virtual Hub is the fundamental networking primitive in SoftEther VPN. Conceptually it behaves like a managed Ethernet switch: every VPN client session that connects to the hub appears as a virtual port, and Ethernet frames are forwarded between those ports according to learned MAC addresses. Clients on the same hub can communicate with each other as if they were connected to the same physical LAN segment.
+
+A single `vpnserver` process can host multiple independent Virtual Hubs simultaneously. Each hub has its own user database, access list, SecureNAT configuration, and logging settings.
+
+## Hub types
+
+The hub type is determined by the server's operation mode.
+
+| Type | Server mode | Description |
+|------|-------------|-------------|
+| **Standalone** | Standalone server | Standard hub. Has its own local user database and persists its configuration in `vpn_server.config`. |
+| **Static** | Cluster Controller | A hub that is always assigned to a specific cluster member. The controller keeps the hub definition; the assigned member hosts it. |
+| **Dynamic** | Cluster Controller / Member | Created and destroyed automatically by the cluster controller to balance load. Migrates between members as needed. |
+
+<Note>
+You cannot directly control hub type on a cluster member. Dynamic hubs are managed by the controller.
+</Note>
+
+## Creating a Virtual Hub
+
+<Tabs>
+  <Tab title="vpncmd">
+    Connect to the server with `vpncmd`, then use the `HubCreate` command:
+
+    ```text
+    vpncmd localhost /SERVER /CMD HubCreate MyHub /PASSWORD:hubpassword
+    ```
+
+    To switch the management context to the new hub:
+
+    ```text
+    Hub MyHub
+    ```
+
+    All subsequent commands execute in the context of `MyHub` until you switch again with another `Hub` command.
+  </Tab>
+  <Tab title="JSON-RPC">
+    Call the `CreateHub` method:
+
+    ```json
+    {
+      "jsonrpc": "2.0",
+      "id": "1",
+      "method": "CreateHub",
+      "params": {
+        "HubName_str": "MyHub",
+        "AdminPasswordPlainText_str": "hubpassword",
+        "Online_bool": true,
+        "MaxSession_u32": 0,
+        "NoEnum_bool": false,
+        "HubType_u32": 0
+      }
+    }
+    ```
+
+    `HubType_u32` values: `0` = Standalone, `1` = Static, `2` = Dynamic.
+  </Tab>
+</Tabs>
+
+## Hub admin password
+
+Each Virtual Hub has its own administrator password, separate from the server-level administrator password. The hub password is used when connecting in **Hub Admin Mode** — a mode that allows managing only that specific hub without access to server-wide settings.
+
+```text
+# Set or change the hub admin password
+vpncmd localhost /SERVER /HUB:MyHub /CMD SetHubPassword /PASSWORD:newhubpassword
+```
+
+When using the JSON-RPC API in Hub Admin Mode, pass the hub name and its password in the request headers:
+
+```http
+X-VPNADMIN-HUBNAME: MyHub
+X-VPNADMIN-PASSWORD: newhubpassword
+```
+
+## Online and offline state
+
+A Virtual Hub can be placed into offline mode to suspend all VPN sessions without deleting the hub or its configuration.
+
+<Tabs>
+  <Tab title="vpncmd">
+    ```text
+    # Take a hub offline
+    Hub MyHub
+    SetHubOnline /OFFLINE
+
+    # Bring a hub back online
+    SetHubOnline /ONLINE
+    ```
+  </Tab>
+  <Tab title="JSON-RPC">
+    ```json
+    {
+      "jsonrpc": "2.0",
+      "id": "1",
+      "method": "SetHubOnline",
+      "params": {
+        "HubName_str": "MyHub",
+        "Online_bool": false
+      }
+    }
+    ```
+  </Tab>
+</Tabs>
+
+When a hub goes offline, all active sessions are disconnected. New connection attempts are rejected until the hub is brought back online.
+
+## SecureNAT
+
+SecureNAT runs a virtual NAT router and DHCP server inside the hub entirely in user space. It lets VPN clients reach external networks (including the internet) through the VPN server without requiring a Local Bridge or kernel-level routing configuration on the host.
+
+<Steps>
+  <Step title="Enable SecureNAT on the hub">
+    ```text
+    Hub MyHub
+    SecureNatEnable
+    ```
+
+    Via JSON-RPC:
+
+    ```json
+    {
+      "jsonrpc": "2.0",
+      "id": "1",
+      "method": "EnableSecureNAT",
+      "params": {
+        "HubName_str": "MyHub"
+      }
+    }
+    ```
+  </Step>
+  <Step title="Configure NAT and DHCP options (optional)">
+    Use `SetSecureNATOption` to adjust the virtual network settings such as the IP address range, subnet mask, DNS server, and per-IP session limits:
+
+    ```text
+    Hub MyHub
+    SecureNatHostSet /MAC:none /IP:192.168.30.1 /MASK:255.255.255.0
+    ```
+
+    Session limits defined in `HUB_OPTION` (such as `SecureNAT_MaxTcpSessionsPerIp` and `SecureNAT_MaxUdpSessionsPerIp`) can be adjusted via `SetHubExtOptions`.
+  </Step>
+  <Step title="Verify SecureNAT is running">
+    ```text
+    Hub MyHub
+    SecureNatStatusGet
+    ```
+  </Step>
+</Steps>
+
+<Warning>
+Do not enable both SecureNAT and a Local Bridge on the same hub simultaneously. Running both can cause IP address conflicts and routing loops.
+</Warning>
+
+## Local Bridge
+
+A Local Bridge connects a Virtual Hub directly to a physical network adapter on the server host, extending the hub's Ethernet switching domain onto the physical LAN. Clients connected to the hub can then communicate with physical devices on that LAN.
+
+<Steps>
+  <Step title="List available network adapters">
+    ```text
+    BridgeDeviceList
+    ```
+
+    Via JSON-RPC: call `EnumEthernet`.
+  </Step>
+  <Step title="Create the Local Bridge">
+    ```text
+    BridgeCreate MyHub /DEVICE:eth0 /TAP:no
+    ```
+
+    Via JSON-RPC:
+
+    ```json
+    {
+      "jsonrpc": "2.0",
+      "id": "1",
+      "method": "AddLocalBridge",
+      "params": {
+        "DeviceName_str": "eth0",
+        "HubNameLB_str": "MyHub",
+        "TapMode_bool": false
+      }
+    }
+    ```
+
+    Set `TapMode_bool` to `true` to use a TAP device instead of a native bridge. TAP mode is required on operating systems where kernel bridging is not supported.
+  </Step>
+  <Step title="Verify the bridge">
+    ```text
+    BridgeList
+    ```
+  </Step>
+</Steps>
+
+## Layer 3 switch (routing between hubs)
+
+The built-in Layer 3 switch routes IP traffic between Virtual Hubs on the same server. It functions like a virtual IP router with static or interface-based routing entries.
+
+```text
+# Create a Layer 3 switch
+RouterAdd MyRouter
+
+# Add a virtual interface on hub "HubA" with IP 10.0.1.1/24
+RouterInterfaceAdd MyRouter /HUB:HubA /IP:10.0.1.1 /MASK:255.255.255.0
+
+# Add a virtual interface on hub "HubB" with IP 10.0.2.1/24
+RouterInterfaceAdd MyRouter /HUB:HubB /IP:10.0.2.1 /MASK:255.255.255.0
+
+# Start the Layer 3 switch
+RouterStart MyRouter
+```
+
+Via JSON-RPC: use `AddL3Switch`, `AddL3If`, `AddL3Table`, and `StartL3Switch`.
+
+## Access list (firewall rules)
+
+Each Virtual Hub maintains an ordered access list that filters Ethernet frames passing through the hub. Rules are evaluated from lowest to highest priority number. You can filter by IP address, port, protocol, MAC address, and source/destination username.
+
+```text
+Hub MyHub
+
+# Add a rule to block all traffic from 10.0.0.5
+AccessAdd /PRIORITY:100 /SRCIP:10.0.0.5/32 /PASS:no
+```
+
+Via JSON-RPC, use `AddAccess`:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "1",
+  "method": "AddAccess",
+  "params": {
+    "HubName_str": "MyHub",
+    "AccessListSingle": {
+      "Active_bool": true,
+      "Priority_u32": 100,
+      "Discard_bool": true,
+      "SrcIpAddress_ip": "10.0.0.5",
+      "SrcSubnetMask_ip": "255.255.255.255",
+      "DestIpAddress_ip": "0.0.0.0",
+      "DestSubnetMask_ip": "0.0.0.0",
+      "Protocol_u32": 0
+    }
+  }
+}
+```
+
+Use `EnumAccess` to list all rules and `SetAccessList` to replace the entire access list in a single bulk call.
+
+## Cascade connections
+
+A Cascade connection links one Virtual Hub to a hub on a remote VPN Server, merging the two Ethernet switching domains. This is used to create site-to-site VPN links or to chain hubs across multiple servers.
+
+```text
+Hub MyHub
+
+# Create a cascade to a remote hub
+CascadeCreate RemoteSite /SERVER:remote-server.example.com:443 /HUB:RemoteHub /USERNAME:cascade_user
+CascadePasswordSet RemoteSite /PASSWORD:cascadepass /TYPE:standard
+CascadeOnline RemoteSite
+```
+
+Via JSON-RPC: use `CreateLink`, `SetLinkOnline`, and `GetLinkStatus`.
+
+<Tip>
+Monitor cascade connection status with `CascadeStatusGet RemoteSite` or the `GetLinkStatus` API method. A cascade that fails to connect retries automatically.
+</Tip>
+
+## Hub management reference
+
+| vpncmd command | JSON-RPC method | Description |
+|---------------|-----------------|-------------|
+| `HubCreate` | `CreateHub` | Create a new Virtual Hub |
+| `HubDelete` | `DeleteHub` | Delete a Virtual Hub |
+| `HubList` | `EnumHub` | List all Virtual Hubs |
+| `HubStatusGet` | `GetHubStatus` | Get current hub status |
+| `SetHubOnline` | `SetHubOnline` | Toggle hub online/offline |
+| `SecureNatEnable` | `EnableSecureNAT` | Enable SecureNAT |
+| `SecureNatDisable` | `DisableSecureNAT` | Disable SecureNAT |
+| `BridgeCreate` | `AddLocalBridge` | Create a Local Bridge |
+| `BridgeDelete` | `DeleteLocalBridge` | Delete a Local Bridge |
+| `AccessAdd` | `AddAccess` | Add an access list rule |
+| `CascadeCreate` | `CreateLink` | Create a cascade connection |

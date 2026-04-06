@@ -1,0 +1,105 @@
+---
+title: "JSON-RPC API Overview"
+description: "Automate and manage SoftEther VPN Server programmatically using the JSON-RPC 2.0 API."
+---
+
+The SoftEther VPN Server JSON-RPC API Suite lets you build custom management applications, automate cloud VPN deployments, and control every aspect of the VPN Server from any programming language that can make HTTPS requests.
+
+## Entry point
+
+```
+https://<vpn_server_hostname>:<port>/api/
+```
+
+<Note>
+  JSON-RPC API support requires SoftEther VPN Server built after June 2019. Earlier versions do not expose this endpoint.
+</Note>
+
+## Protocol
+
+All APIs follow the [JSON-RPC 2.0 Specification](https://www.jsonrpc.org/specification) with the following constraints:
+
+- You must use **HTTPS 1.1 `POST`** for every request.
+- **JSON-RPC Notification** is not supported.
+- **JSON-RPC Batch** is not supported.
+- Each call maps to exactly one named method on the server.
+
+## Quick example
+
+The following `curl` command calls the `Test` method, which echoes back an integer as a string. Replace the host, port, and password with your own values.
+
+```bash
+curl -X POST https://vpn.example.com:443/api/ \
+  -H "Content-Type: application/json" \
+  -H "X-VPNADMIN-HUBNAME: " \
+  -H "X-VPNADMIN-PASSWORD: your_admin_password" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": "test_call",
+    "method": "Test",
+    "params": {
+      "IntValue_u32": 42
+    }
+  }'
+```
+
+A successful response looks like:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "test_call",
+  "result": {
+    "IntValue_u32": 42,
+    "Int64Value_u64": 0,
+    "StrValue_str": "42",
+    "UniStrValue_utf": "42"
+  }
+}
+```
+
+## Use cases
+
+- **Cloud VPN automation** — provision and tear down Virtual Hubs, users, and listeners on demand as part of a DevOps pipeline.
+- **Custom management dashboards** — build web UIs that display real-time session counts, traffic statistics, and hub status.
+- **Monitoring integrations** — poll `GetServerStatus` and `GetHubStatus` on a schedule to feed metrics into Prometheus, Datadog, or similar tools.
+- **Batch user provisioning** — use `CreateUser` and `SetUser` to synchronize VPN users with an identity provider.
+
+## Disabling the API
+
+To turn off JSON-RPC access entirely, set `DisableJsonRpcWebApi` to `true` in `vpn_server.config` and restart the server.
+
+## Available client libraries
+
+The SoftEther VPN Project ships three official client libraries:
+
+| Library | Language | Package |
+| --- | --- | --- |
+| vpnrpc | Node.js / TypeScript / JavaScript | `npm install --save-dev vpnrpc` |
+| vpnrpc.ts | TypeScript / JavaScript (browser & Node.js) | Source file |
+| vpnserver-jsonrpc-client-csharp | C# (.NET Core 2.1+) | Source project |
+
+See the [Client Libraries](/api/client-libraries) page for installation and usage examples.
+
+## API reference pages
+
+<CardGroup cols={2}>
+  <Card title="Authentication" icon="lock" href="/api/authentication">
+    HTTP headers, admin modes, and browser auth.
+  </Card>
+  <Card title="Server Management" icon="server" href="/api/server-management">
+    Listeners, certificates, ciphers, config, and reboot.
+  </Card>
+  <Card title="Hub Management" icon="network" href="/api/hub-management">
+    Create, configure, and delete Virtual Hubs and their resources.
+  </Card>
+  <Card title="User and Session Management" icon="users" href="/api/user-session-management">
+    Users, groups, sessions, MAC/IP tables, and log files.
+  </Card>
+  <Card title="Protocol Configuration" icon="globe" href="/api/network-protocols">
+    IPsec, L2TP, OpenVPN, SSTP, Dynamic DNS, and VPN Azure.
+  </Card>
+  <Card title="Client Libraries" icon="code" href="/api/client-libraries">
+    Node.js, TypeScript, C#, Python, and raw HTTP examples.
+  </Card>
+</CardGroup>

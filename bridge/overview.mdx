@@ -1,0 +1,150 @@
+---
+title: "VPN Bridge"
+description: "Connect a remote LAN segment to a central SoftEther VPN Server hub using VPN Bridge — a lightweight component designed for site-to-site VPN deployments."
+---
+
+SoftEther VPN Bridge is a lightweight edition of SoftEther VPN designed specifically for **site-to-site** connectivity. It connects the local LAN at a branch office to a Virtual Hub running on a central VPN Server at headquarters, making both networks appear as a single Ethernet segment.
+
+## How VPN Bridge differs from VPN Server
+
+| Feature | VPN Server | VPN Bridge |
+|---|---|---|
+| Hosts Virtual Hubs | Yes | No (one built-in hub for bridging) |
+| Accepts client connections | Yes | No |
+| Creates cascade connections | Yes | Yes (primary purpose) |
+| Bridges to physical adapter | Yes | Yes |
+| Full server admin features | Yes | Subset only |
+| Typical role | HQ / central server | Branch office |
+
+VPN Bridge is intentionally stripped of the server features that are not needed at a branch. This keeps resource usage low on remote hardware.
+
+## Typical deployment
+
+```
+Branch Office LAN                     HQ LAN
+┌───────────────────┐                 ┌───────────────────┐
+│  PCs / printers   │                 │  Servers / printers│
+│       │           │                 │       │            │
+│  [Physical NIC]   │    SSL tunnel   │  [Virtual Hub]    │
+│  [VPN Bridge] ────┼─────────────────┼──► [VPN Server]  │
+└───────────────────┘                 └───────────────────┘
+```
+
+One VPN Server runs at HQ. Each branch office runs one VPN Bridge instance. The bridge creates a **cascade connection** to the HQ hub, and optionally bridges to the branch's physical network adapter so that branch PCs can communicate directly with HQ resources without any client software.
+
+## Starting VPN Bridge
+
+<Tabs>
+  <Tab title="Linux">
+    ```bash
+    vpnbridge start
+    ```
+
+    To stop:
+
+    ```bash
+    vpnbridge stop
+    ```
+  </Tab>
+  <Tab title="FreeBSD">
+    ```bash
+    service softether_server start
+    ```
+
+    Enable at boot:
+
+    ```bash
+    sysrc softether_server_enable=yes
+    ```
+  </Tab>
+</Tabs>
+
+## Configuring VPN Bridge with vpncmd
+
+After starting the bridge daemon, connect to it using `vpncmd`:
+
+```bash
+vpncmd
+```
+
+Select option **1** (Manage VPN Server or VPN Bridge) and enter `localhost` as the hostname. VPN Bridge presents a reduced command set compared to VPN Server.
+
+### Configuration steps
+
+<Steps>
+  <Step title="Connect to the bridge management shell">
+    ```bash
+    vpncmd /SERVER localhost /HUB:BRIDGE
+    ```
+
+    `BRIDGE` is the name of the single built-in hub on a VPN Bridge instance.
+  </Step>
+  <Step title="Create a cascade connection to the HQ VPN Server">
+    ```text
+    Hub BRIDGE> CascadeCreate hq /SERVER:hq.example.com:443 /HUB:VPN /USERNAME:bridgeuser
+    ```
+
+    This creates a cascade link named `hq` that will connect to the `VPN` hub on `hq.example.com`.
+  </Step>
+  <Step title="Set the password for the cascade connection">
+    ```text
+    Hub BRIDGE> CascadePasswordSet hq /PASSWORD:bridgepassword /TYPE:standard
+    ```
+  </Step>
+  <Step title="Bring the cascade connection online">
+    ```text
+    Hub BRIDGE> CascadeOnline hq
+    ```
+
+    Verify the connection:
+
+    ```text
+    Hub BRIDGE> CascadeStatusGet hq
+    ```
+  </Step>
+  <Step title="Create a local bridge to a physical adapter (optional)">
+    To allow physical machines on the branch LAN to reach the HQ hub without client software, bridge the virtual hub to the local network adapter:
+
+    ```text
+    Hub BRIDGE> BridgeCreate BRIDGE /DEVICE:eth0 /TAP:no
+    ```
+
+    Replace `eth0` with the name of the branch office's LAN-facing network interface.
+  </Step>
+</Steps>
+
+## Local bridge
+
+The local bridge connects the built-in Virtual Hub on VPN Bridge to a physical Ethernet adapter. Once bridged, the branch LAN and the HQ LAN exchange Ethernet frames directly through the encrypted tunnel.
+
+<Warning>
+Bridging to a physical Ethernet adapter is not supported inside Docker containers. Use SecureNAT instead when running in a containerized environment.
+</Warning>
+
+### List and manage bridges
+
+```text
+Hub BRIDGE> BridgeList
+Hub BRIDGE> BridgeDelete BRIDGE /DEVICE:eth0
+```
+
+## Cascade connection management
+
+| Command | Description |
+|---|---|
+| `CascadeCreate` | Define a new cascade connection |
+| `CascadeList` | List all configured cascade connections |
+| `CascadeStatusGet` | Show the live status of a cascade connection |
+| `CascadeOnline` | Enable a cascade connection |
+| `CascadeOffline` | Disable a cascade connection |
+| `CascadeDelete` | Remove a cascade connection |
+
+## Logging and administration
+
+VPN Bridge supports the same logging and management interface as VPN Server. You can:
+
+- Forward logs to syslog with `SetSysLog`
+- Enumerate log files with `EnumLogFile`
+- Read log content with `ReadLogFile`
+
+Full details are in the [Logging](/admin/logging) reference.

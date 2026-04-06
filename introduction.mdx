@@ -1,0 +1,99 @@
+---
+title: "Introduction"
+description: "SoftEther VPN is an open-source, cross-platform, multi-protocol VPN program supporting SSL-VPN, WireGuard, OpenVPN, IPsec, L2TP, and more from a single server."
+---
+
+SoftEther VPN ("SoftEther" means "Software Ethernet") is one of the world's most powerful and easy-to-use multi-protocol VPN programs. It runs on Windows, Linux, Mac, FreeBSD, and Solaris, and is licensed under the Apache License 2.0.
+
+The project was originally developed by researchers at the University of Tsukuba, Japan, with support from the Japanese Government's MITOH Project. It has been in active open-source development since 2013.
+
+## Key features
+
+<CardGroup cols={2}>
+  <Card title="Multi-protocol support" icon="network-wired">
+    Run SSL-VPN, WireGuard, OpenVPN, IPsec, L2TP, MS-SSTP, L2TPv3, and EtherIP from a single server process.
+  </Card>
+  <Card title="Firewall traversal" icon="shield">
+    SSL-VPN tunneling over HTTPS passes through NATs and firewalls. VPN over ICMP and VPN over DNS provide additional traversal options.
+  </Card>
+  <Card title="Strong encryption" icon="lock">
+    AES-256 and RSA-4096 encryptions. Supports X.509 client certificates, RADIUS, and NT domain controller authentication.
+  </Card>
+  <Card title="High performance" icon="gauge-high">
+    1 Gbps-class throughput with low memory and CPU usage. Designed for long-term, stable operation with no memory leaks.
+  </Card>
+  <Card title="Embedded NAT traversal" icon="arrows-turn-to-dots">
+    Dynamic DNS and NAT-traversal built in — no static or fixed IP address required on the server.
+  </Card>
+  <Card title="Broad client support" icon="tablet-screen-button">
+    Windows, Linux, macOS, Android, iPhone, iPad, and Windows Phone clients are supported. IPv4/IPv6 dual-stack.
+  </Card>
+</CardGroup>
+
+## Developer Edition vs. Stable Edition
+
+SoftEther VPN is published in two editions:
+
+- **Developer Edition** — the main development branch at [github.com/SoftEtherVPN/SoftEtherVPN](https://github.com/SoftEtherVPN/SoftEtherVPN). Contains the latest features including WireGuard, but may include experimental code.
+- **Stable Edition** — a more conservative branch at [github.com/SoftEtherVPN/SoftEtherVPN_Stable](https://github.com/SoftEtherVPN/SoftEtherVPN_Stable). Recommended for production deployments that do not need WireGuard.
+
+### Protocol support
+
+| Protocol | Stable Edition | Developer Edition | Notes |
+|----------|:--------------:|:-----------------:|-------|
+| SSL-VPN  | ✅ | ✅ | |
+| OpenVPN  | ✅ | ✅ | AEAD mode in Developer Edition only |
+| IPsec    | ✅ | ✅ | |
+| L2TP     | ✅ | ✅ | |
+| MS-SSTP  | ✅ | ✅ | |
+| L2TPv3   | ✅ | ✅ | |
+| EtherIP  | ✅ | ✅ | |
+| WireGuard | ❌ | ✅ | Developer Edition only |
+| IKEv2    | ❌ | ❌ | Not yet supported |
+
+### Feature support
+
+| Feature | Stable Edition | Developer Edition | Notes |
+|---------|:--------------:|:-----------------:|-------|
+| Password authentication | ✅ | ✅ | |
+| RADIUS / NT authentication | ✅ | ✅ | |
+| Certificate authentication | ⚠️ | ✅ | Stable supports SSL-VPN only |
+| IPv6-capable VPN tunnel | ⚠️ | ✅ | Stable supports L2 tunnels only |
+| IPv4 route management | ✅ | ✅ | Windows clients only |
+| IPv6 route management | ❌ | ✅ | Windows clients only |
+| TLS server verification | ⚠️ | ✅ | Stable requires exact cert or CA; Developer uses system CA store |
+| ECDSA certificate import | ❌ | ✅ | |
+| AES-NI hardware acceleration | ⚠️ | ✅ | Stable requires intel_aes_lib (x86 only); Developer enabled by default |
+| Runs on Windows XP and earlier | ✅ | ❌ | |
+| Compatible with SoftEther VPN 1.0 | ✅ | ❌ | |
+
+## Admin console and API
+
+SoftEther VPN Server includes a built-in HTML5 web administration console accessible at:
+
+```
+https://<vpn_server_hostname>:<port>/admin/
+```
+
+A JSON-RPC 2.0 API suite is also available, covering almost all server management operations. Client stub libraries are provided for C#, JavaScript, and TypeScript, and the `vpnrpc` Node.js package is available on npm.
+
+<Note>
+  On Windows, some antivirus software including Microsoft Defender may incorrectly flag SoftEther VPN executables as malicious. This is a false positive caused by heuristic detection of normal VPN operations such as network tunneling and service installation. See the [Windows installation guide](/installation/windows) for workaround instructions.
+</Note>
+
+## Get started
+
+<CardGroup cols={2}>
+  <Card title="Quick start" icon="rocket" href="/quickstart">
+    Get a VPN server running in under 10 minutes.
+  </Card>
+  <Card title="Linux installation" icon="linux" href="/installation/linux">
+    Build from source on Debian, Ubuntu, CentOS, and more.
+  </Card>
+  <Card title="Windows installation" icon="windows" href="/installation/windows">
+    Install from the binary release or build from source.
+  </Card>
+  <Card title="Docker installation" icon="docker" href="/installation/docker">
+    Run SoftEther VPN in a container using the official image.
+  </Card>
+</CardGroup>

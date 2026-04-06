@@ -1,0 +1,155 @@
+---
+title: "VPN Server Overview"
+description: "Understand the SoftEther VPN Server architecture, operation modes, key binaries, and management options."
+---
+
+SoftEther VPN Server is a single multi-protocol daemon that accepts connections from VPN clients using SSL-VPN, WireGuard, OpenVPN, IPsec, L2TP, MS-SSTP, L2TPv3, and EtherIP — all simultaneously. The server process is organized around **Virtual Hubs**, which act as virtual Ethernet switches. Every VPN client session connects to one of these hubs and communicates with other clients on the same hub as if they were plugged into the same physical LAN.
+
+## Architecture
+
+```
+vpnserver process
+├── Virtual Hub: "DEFAULT"
+│   ├── VPN client session (SSL-VPN)
+│   ├── VPN client session (L2TP/IPsec)
+│   └── VPN client session (OpenVPN)
+├── Virtual Hub: "CORP"
+│   ├── VPN client session
+│   └── Cascade connection → remote hub
+└── TCP Listeners: 443, 992, 1194, 5555, ...
+```
+
+When a client connects, the server authenticates the user against the user database of the target Virtual Hub, then places the session into that hub's Ethernet switching fabric. All hub-to-hub traffic, SecureNAT, Local Bridge, and access list enforcement happens inside the `vpnserver` process.
+
+All persistent settings are stored in a single configuration file, `vpn_server.config`, written to the same directory as the `vpnserver` binary (or to the path configured at compile time with `SE_DBDIR`).
+
+## Operation modes
+
+SoftEther VPN Server runs in one of three modes. You choose the mode by calling `SetFarmSetting` via the JSON-RPC API or by using `vpncmd`.
+
+<CardGroup cols={3}>
+  <Card title="Standalone" icon="server">
+    The default mode. The server operates independently and hosts its own Virtual Hubs and user database. Suitable for most deployments.
+  </Card>
+  <Card title="Cluster Controller" icon="network-wired">
+    Acts as the central coordinator for a server farm. It manages cluster member registration and distributes incoming VPN connections across members using weighted load balancing.
+  </Card>
+  <Card title="Cluster Member" icon="circle-nodes">
+    Connects to a Cluster Controller and registers itself. The controller assigns VPN sessions to members. Each member hosts Dynamic Virtual Hubs on behalf of the cluster.
+  </Card>
+</CardGroup>
+
+The `ServerType_u32` field returned by `GetServerInfo` reflects the current mode:
+
+| Value | Mode |
+|-------|------|
+| `0` | Stand-alone server |
+| `1` | Farm controller server |
+| `2` | Farm member server |
+
+<Note>
+Changing the server type via `SetFarmSetting` causes an automatic VPN Server restart.
+</Note>
+
+## Key binaries
+
+| Binary | Purpose |
+|--------|---------|
+| `vpnserver` | The main VPN Server daemon |
+| `vpnbridge` | A dedicated bridge daemon (subset of server features) |
+| `vpnclient` | The VPN Client daemon |
+| `vpncmd` | Interactive command-line management utility for all three daemons |
+
+All binaries are built from the same source tree and installed to your executable path when you run `make -C build install`.
+
+## Default listening ports
+
+The server listens on multiple TCP ports simultaneously. Each port accepts all supported protocols — SoftEther VPN performs protocol auto-detection on every accepted connection.
+
+| Port | Primary use |
+|------|------------|
+| 443 | HTTPS / SSL-VPN (commonly open through firewalls) |
+| 992 | SSL-VPN (alternative HTTPS port) |
+| 1194 | OpenVPN UDP/TCP |
+| 5555 | SoftEther VPN administration and SSL-VPN |
+| 500, 4500 | IPsec IKE / NAT-T (UDP) |
+| 1701 | L2TP (UDP) |
+
+<Info>
+You can add or remove listeners at runtime using the `CreateListener`, `DeleteListener`, and `EnableListener` JSON-RPC APIs without restarting the server.
+</Info>
+
+## Configuration file
+
+The server stores all settings in `vpn_server.config`. The file is written automatically every five minutes (default) and immediately on a clean shutdown. You can force a flush at any time using the `Flush` JSON-RPC API.
+
+Key settings in the config file include:
+
+- Listener port definitions
+- Virtual Hub definitions, user databases, and access lists
+- Server type (Standalone / Controller / Member)
+- IPsec, OpenVPN, and SSTP settings
+- SecureNAT and Local Bridge configurations
+
+<Warning>
+Do not edit `vpn_server.config` while the server is running. Changes made to the file while the server is active will be overwritten at the next auto-save interval. Use `vpncmd` or the JSON-RPC API to make live changes.
+</Warning>
+
+## Starting and stopping the server
+
+<Tabs>
+  <Tab title="Linux / Unix">
+    ```bash
+    # Start the VPN Server background service
+    vpnserver start
+
+    # Stop the VPN Server background service
+    vpnserver stop
+    ```
+  </Tab>
+  <Tab title="FreeBSD (service)">
+    ```bash
+    # Start
+    service softether_server start
+
+    # Enable on boot
+    sysrc softether_server_enable=yes
+    ```
+  </Tab>
+  <Tab title="Windows">
+    On Windows, SoftEther VPN Server runs as a Windows Service. Use the SoftEther VPN Server Manager GUI or the Services control panel to start and stop the service.
+  </Tab>
+</Tabs>
+
+## Management options
+
+SoftEther VPN Server supports three management interfaces. All three provide access to the same underlying functionality.
+
+<CardGroup cols={3}>
+  <Card title="vpncmd CLI" icon="rectangle-terminal" href="/admin/vpncmd">
+    An interactive command-line tool that connects to the local or a remote server. Run `vpncmd` without arguments to enter the connection wizard. All hub and user management commands are available here.
+  </Card>
+  <Card title="Web console" icon="browser" href="/admin/web-console">
+    An HTML5 web interface embedded in the HTTPS server. Access it at `https://<host>:<port>/admin/`. Authentication uses the server administrator password.
+  </Card>
+  <Card title="JSON-RPC API" icon="code" href="/api/overview">
+    A JSON-RPC 2.0 API served at `https://<host>:<port>/api/`. Use it to automate server management from any language. Nearly all server operations are available as API methods.
+  </Card>
+</CardGroup>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Virtual Hubs" icon="network-wired" href="/server/virtual-hubs">
+    Learn how to create and configure Virtual Hubs — the core networking primitive of SoftEther VPN.
+  </Card>
+  <Card title="Users and groups" icon="users" href="/server/users-and-groups">
+    Add users to a Virtual Hub and configure authentication methods including RADIUS and certificate auth.
+  </Card>
+  <Card title="Clustering" icon="circle-nodes" href="/server/clustering">
+    Scale out with a multi-server cluster for high availability and load balancing.
+  </Card>
+  <Card title="Administration" icon="terminal" href="/admin/vpncmd">
+    Deep-dive into vpncmd and the full set of management commands.
+  </Card>
+</CardGroup>

@@ -1,0 +1,173 @@
+---
+title: "VPN over ICMP and DNS"
+description: "Bypass extremely restrictive firewalls by encapsulating VPN traffic inside ICMP echo requests or DNS queries. Requires SoftEther VPN Client."
+---
+
+<Warning>
+VPN over ICMP and VPN over DNS are **emergency bypass tools**. They are significantly slower than normal VPN protocols and should only be used when all TCP and UDP paths are blocked. For everyday use, prefer SSL-VPN on port 443 or another standard protocol.
+</Warning>
+
+SoftEther VPN Server includes two special listener modes that encapsulate VPN packets inside protocols that are almost never blocked by firewalls:
+
+- **VPN over ICMP** — VPN packets are wrapped in ICMP echo request and echo reply messages (the same packets used by `ping`).
+- **VPN over DNS** — VPN packets are wrapped in DNS query and response messages.
+
+Both modes are described by SoftEther as a last resort for circumventing "highly-restricted firewalls" and censorship environments where TCP/IP communications are blocked but ICMP or DNS still flow.
+
+<Note>
+Both VPN over ICMP and VPN over DNS require the **SoftEther VPN Client** software. They are not compatible with third-party VPN clients such as OpenVPN, WireGuard, or Windows built-in VPN. Only the SoftEther proprietary SSL-VPN protocol is carried over these tunnels.
+</Note>
+
+## How VPN over ICMP Works
+
+The SoftEther VPN Client sends the VPN data stream as the payload of ICMP echo request packets (`ping` packets). The SoftEther VPN Server receives these ICMP packets, extracts the VPN payload, and sends replies as ICMP echo reply packets. From the network's perspective, the traffic looks like a continuous ping session.
+
+Because ICMP is a Layer 3 protocol (not TCP or UDP), many firewalls that block all TCP and UDP traffic will still pass ICMP. Some firewalls do rate-limit or block ICMP, so this is not guaranteed to work in all environments.
+
+## How VPN over DNS Works
+
+The SoftEther VPN Client encodes VPN data as DNS query payloads, typically using DNS `TXT` record encoding. The SoftEther VPN Server's special DNS listener receives these queries and responds with DNS response packets carrying the VPN reply data. To most firewalls and DPI systems, the traffic appears to be normal DNS lookups.
+
+This technique is effective on networks where only port 53 UDP (DNS) is reachable — for example, on captive portal Wi-Fi networks, some hotel networks, and certain censorship environments.
+
+## Performance Considerations
+
+Both methods carry significant overhead:
+
+- **ICMP**: Each ICMP packet is limited in size. The VPN stream must be fragmented across many small packets, increasing overhead and CPU usage.
+- **DNS**: DNS query/response pairs are small. Throughput is very low — typically in the range of tens of kilobits per second. Latency is high due to DNS protocol overhead.
+
+Expect performance that is an order of magnitude slower than a normal SSL-VPN connection. These modes are appropriate for checking email or accessing a management interface in an emergency, not for video calls or large file transfers.
+
+## Enabling the Special Listeners
+
+### Via JSON-RPC (`SetSpecialListener`)
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "1",
+  "method": "SetSpecialListener",
+  "params": {
+    "VpnOverIcmpListener_bool": true,
+    "VpnOverDnsListener_bool": true
+  }
+}
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `VpnOverIcmpListener_bool` | boolean | `true` to activate the VPN over ICMP server function |
+| `VpnOverDnsListener_bool` | boolean | `true` to activate the VPN over DNS server function |
+
+To disable, set both values to `false`:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "1",
+  "method": "SetSpecialListener",
+  "params": {
+    "VpnOverIcmpListener_bool": false,
+    "VpnOverDnsListener_bool": false
+  }
+}
+```
+
+### Checking the current status
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "1",
+  "method": "GetSpecialListener",
+  "params": {}
+}
+```
+
+The response returns the current state of both flags.
+
+### Via vpncmd
+
+```bash
+vpncmd localhost /SERVER /CMD SpecialListenerEnable /ICMP:yes /DNS:yes
+```
+
+## Connecting from the SoftEther VPN Client
+
+Once the special listeners are enabled, connect using the SoftEther VPN Client as you normally would for an SSL-VPN connection. The client automatically attempts VPN over ICMP and VPN over DNS as fallback transport modes when normal TCP connections to the server's listeners fail.
+
+<Steps>
+  <Step title="Configure a normal SSL-VPN connection">
+    In the SoftEther VPN Client Manager, create a connection pointing to your server's hostname (or Dynamic DNS hostname) on port 443.
+  </Step>
+
+  <Step title="Let the client auto-detect the transport">
+    The SoftEther VPN Client will first attempt a standard TCP/TLS connection. If that fails (because TCP is blocked), it will automatically try VPN over ICMP and VPN over DNS in sequence.
+  </Step>
+
+  <Step title="Connect">
+    Click **Connect**. If a non-TCP transport is used, the client will display the active transport mode in the connection status dialog.
+  </Step>
+</Steps>
+
+## Dynamic DNS Integration
+
+SoftEther VPN Server includes an **embedded Dynamic DNS (DDNS) client** that assigns a permanent, stable DNS hostname to your VPN server — even if your server's IP address changes (e.g., on a home internet connection with a dynamic IP).
+
+The DDNS hostname follows the pattern:
+
+```
+<your-chosen-name>.softether.net
+```
+
+This hostname is especially useful for VPN over DNS: the DNS tunnel must be able to resolve or reach the server, and a stable hostname makes configuration simpler.
+
+### Checking the current DDNS status
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "1",
+  "method": "GetDDnsClientStatus",
+  "params": {}
+}
+```
+
+The response includes:
+
+| Field | Description |
+|---|---|
+| `CurrentHostName_str` | Current short hostname |
+| `CurrentFqdn_str` | Current fully qualified domain name |
+| `DnsSuffix_str` | Domain suffix (e.g. `softether.net`) |
+| `CurrentIPv4_str` | Current public IPv4 address of the server |
+| `CurrentIPv6_str` | Current public IPv6 address of the server |
+
+### Changing the DDNS hostname
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "1",
+  "method": "ChangeDDnsClientHostname",
+  "params": {
+    "StrValue_str": "my-unique-vpn-hostname"
+  }
+}
+```
+
+The resulting FQDN will be `my-unique-vpn-hostname.softether.net`.
+
+<Note>
+To disable the Dynamic DNS function, edit the `vpn_server.config` file. Find the `declare DDnsClient` directive inside `declare root` and set `bool Disable` to `true`, then restart the VPN Server.
+</Note>
+
+## Use Case Summary
+
+| Scenario | Recommended approach |
+|---|---|
+| Normal internet access blocked, ICMP allowed | Enable VPN over ICMP |
+| Normal internet access blocked, only DNS (port 53) allowed | Enable VPN over DNS |
+| Captive portal Wi-Fi blocking all outbound traffic | Try VPN over DNS first |
+| Long-term stable VPN | Use SSL-VPN on port 443 instead |

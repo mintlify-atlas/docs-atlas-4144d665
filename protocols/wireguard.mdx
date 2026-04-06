@@ -1,0 +1,212 @@
+---
+title: "WireGuard"
+description: "Modern, high-performance VPN protocol with state-of-the-art cryptography. Available in the Developer Edition of SoftEther VPN only."
+---
+
+<Warning>
+WireGuard support is available in the **Developer Edition** of SoftEther VPN only. It is **not** included in the Stable Edition. See the [README comparison table](https://github.com/SoftEtherVPN/SoftEtherVPN#comparison-with-stable-edition) for a full feature matrix.
+</Warning>
+
+WireGuard is a modern VPN protocol that uses state-of-the-art cryptography and runs entirely in UDP. SoftEther VPN Developer Edition integrates a native WireGuard server, enabling standard WireGuard clients (on Linux, Windows, macOS, iOS, and Android) to connect directly to a SoftEther Virtual Hub.
+
+## Protocol Overview
+
+SoftEther's WireGuard implementation follows the WireGuard protocol specification:
+
+- **Transport**: UDP
+- **Default port**: 51820 (configurable)
+- **Handshake**: Noise\_IKpsk2\_25519\_ChaChaPoly\_BLAKE2s
+- **Data cipher**: ChaCha20-Poly1305 (`WG_CIPHER`)
+- **Key types**: Curve25519 (32-byte static and ephemeral keys)
+- **MAC algorithm**: BLAKE2s
+- **Replay protection**: RFC 6479, window size of 1024 packets
+- **Keepalive timeout**: 10 seconds
+- **Session reject timeout**: 180 seconds
+
+Each WireGuard session follows the standard four-message handshake: `WG_MSG_HANDSHAKE_INIT`, `WG_MSG_HANDSHAKE_REPLY`, optional `WG_MSG_HANDSHAKE_COOKIE` (for DoS mitigation), and `WG_MSG_TRANSPORT_DATA` for data packets.
+
+## Comparison with Other Protocols
+
+| Property | WireGuard | SSL-VPN | OpenVPN (UDP) |
+|---|---|---|---|
+| Transport | UDP | TCP/TLS | UDP or TCP |
+| Overhead | Very low | Medium | Medium |
+| Cryptography | Modern (ChaCha20, Curve25519) | Configurable (AES-256 default) | Configurable |
+| Third-party clients | Yes (standard wg-quick) | No | Yes |
+| Stable Edition | No | Yes | Yes |
+| Firewall traversal | Moderate (UDP) | Excellent (HTTPS port 443) | Moderate (UDP) |
+
+## How SoftEther Integrates WireGuard
+
+When a WireGuard handshake packet arrives on the configured UDP port, SoftEther's `WgsIsPacketForMe` function detects it by inspecting the message type byte. The `WgsProcessDatagrams` function handles subsequent transport data packets. Each authenticated WireGuard session is connected to a SoftEther Virtual Hub through an internal IPC channel (`WgsIPCNew`), the same mechanism used by all other protocol implementations.
+
+Each WireGuard peer is identified by its static public key (32 bytes, Curve25519). On the SoftEther side, this key maps to a user account within a Virtual Hub.
+
+## Generating a Key Pair
+
+WireGuard key pairs are 32-byte Curve25519 keys. Use the standard `wg` tool to generate them:
+
+```bash
+# Generate a private key
+wg genkey | tee privatekey | wg pubkey > publickey
+
+cat privatekey   # keep this secret; configure on the client
+cat publickey    # register this on the SoftEther server
+```
+
+## Server Configuration
+
+WireGuard is configured through an **allowed key list** on the server. Each entry in the key list maps a client's Curve25519 public key to a specific Virtual Hub and username. SoftEther VPN Server automatically accepts WireGuard connections from any key in the list and places the session into the corresponding hub.
+
+### Adding a WireGuard key
+
+#### Via JSON-RPC (`AddWgk`)
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "1",
+  "method": "AddWgk",
+  "params": {
+    "Num": 1,
+    "Wgks": [
+      {
+        "Key": "<client-public-key-base64>",
+        "Hub": "VPN",
+        "User": "alice"
+      }
+    ]
+  }
+}
+```
+
+| Field | Description |
+|---|---|
+| `Key` | Client's Curve25519 public key in Base64 (44 characters) |
+| `Hub` | Virtual Hub the client will connect to |
+| `User` | Username associated with this key on the hub |
+
+#### Via vpncmd (`WgkAdd`)
+
+```text
+VPN Server> WgkAdd <client-public-key-base64> /HUB:VPN /USER:alice
+```
+
+### Listing registered keys
+
+#### Via JSON-RPC (`EnumWgk`)
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "1",
+  "method": "EnumWgk",
+  "params": {}
+}
+```
+
+#### Via vpncmd (`WgkEnum`)
+
+```text
+VPN Server> WgkEnum
+```
+
+### Removing a WireGuard key
+
+#### Via JSON-RPC (`DeleteWgk`)
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "1",
+  "method": "DeleteWgk",
+  "params": {
+    "Num": 1,
+    "Wgks": [
+      {
+        "Key": "<client-public-key-base64>",
+        "Hub": "",
+        "User": ""
+      }
+    ]
+  }
+}
+```
+
+#### Via vpncmd (`WgkDelete`)
+
+```text
+VPN Server> WgkDelete <client-public-key-base64>
+```
+
+## Client Configuration (wg-quick)
+
+Once the server is configured with a user's public key, create a standard `wg-quick` configuration file on the client:
+
+```ini
+[Interface]
+PrivateKey = <client-private-key-base64>
+Address = 10.0.0.2/24
+DNS = 10.0.0.1
+
+[Peer]
+PublicKey = <server-public-key-base64>
+# Optional: pre-shared key for extra security
+PresharedKey = <preshared-key-base64>
+Endpoint = vpn.example.com:51820
+AllowedIPs = 0.0.0.0/0, ::/0
+PersistentKeepalive = 25
+```
+
+Bring the interface up with:
+
+```bash
+wg-quick up wg0
+```
+
+<Tabs>
+  <Tab title="Linux">
+    Install WireGuard tools:
+    ```bash
+    # Debian/Ubuntu
+    sudo apt install wireguard
+
+    # Fedora/RHEL
+    sudo dnf install wireguard-tools
+    ```
+
+    Save the config to `/etc/wireguard/wg0.conf` and run:
+    ```bash
+    sudo wg-quick up wg0
+    # To enable on boot:
+    sudo systemctl enable wg-quick@wg0
+    ```
+  </Tab>
+
+  <Tab title="macOS">
+    Install [WireGuard for macOS](https://apps.apple.com/app/wireguard/id1451685025) from the App Store, or use Homebrew:
+    ```bash
+    brew install wireguard-tools
+    sudo wg-quick up /path/to/wg0.conf
+    ```
+  </Tab>
+
+  <Tab title="Windows">
+    Download and install the [WireGuard for Windows](https://www.wireguard.com/install/) installer. Import the `.conf` file from the WireGuard UI and click **Activate**.
+  </Tab>
+
+  <Tab title="Android / iOS">
+    Install the WireGuard app from [Google Play](https://play.google.com/store/apps/details?id=com.wireguard.android) or the [App Store](https://apps.apple.com/app/wireguard/id1441195209). Scan the QR code generated from your config file or import the file directly.
+
+    Generate a QR code on Linux with:
+    ```bash
+    qrencode -t ansiutf8 < wg0.conf
+    ```
+  </Tab>
+</Tabs>
+
+## Security Notes
+
+- The WireGuard handshake is rate-limited to **50 initiations per second** (`WG_MAX_INITIATIONS_PER_SECOND`) to resist denial-of-service attacks. A cookie mechanism (`WG_MSG_HANDSHAKE_COOKIE`) is used to verify the client's IP address under load.
+- Sessions are rejected after **30 seconds** without a completed handshake (`WG_INITIATION_GIVEUP`) and after **180 seconds** without data (`WG_REJECT_AFTER_TIME`).
+- All cryptographic operations use **libsodium**, the same library used by the reference WireGuard implementation.

@@ -1,0 +1,240 @@
+---
+title: "Linux installation"
+description: "Build SoftEther VPN from source on Linux and Unix-like systems including Debian, Ubuntu, CentOS, Red Hat, macOS, and FreeBSD."
+---
+
+## Prerequisites
+
+You need the following software installed before building SoftEther VPN.
+
+- CMake
+- C compiler (GCC or Clang)
+- C standard library (GNU libc, musl libc, or BSD libc)
+- POSIX threads (pthread)
+- OpenSSL or LibreSSL (crypto and ssl libraries)
+- GNU make or BSD make
+- libiconv
+- readline
+- ncurses
+
+Install the required packages for your distribution:
+
+<CodeGroup>
+
+```bash Debian / Ubuntu
+sudo apt -y install cmake gcc g++ make pkgconf libncurses5-dev libssl-dev libsodium-dev libreadline-dev zlib1g-dev
+```
+
+```bash CentOS / Red Hat
+sudo yum -y groupinstall "Development Tools"
+sudo yum -y install cmake ncurses-devel openssl-devel libsodium-devel readline-devel zlib-devel
+```
+
+```bash macOS (Homebrew)
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/master/install.sh)"
+brew install cmake openssl libsodium readline
+```
+
+</CodeGroup>
+
+## Build from source
+
+<Steps>
+  <Step title="Clone the repository">
+    Clone the source and initialise the required submodules.
+
+    ```bash
+    git clone https://github.com/SoftEtherVPN/SoftEtherVPN.git
+    cd SoftEtherVPN
+    git submodule init && git submodule update
+    ```
+  </Step>
+
+  <Step title="Configure">
+    Run the configure script to generate the CMake build directory.
+
+    ```bash
+    ./configure
+    ```
+
+    If any errors occur, check that all prerequisite packages are installed.
+  </Step>
+
+  <Step title="Compile">
+    Build all targets.
+
+    ```bash
+    make -C build
+    ```
+  </Step>
+
+  <Step title="Install">
+    Install the compiled binaries to your system's executable path.
+
+    ```bash
+    sudo make -C build install
+    ```
+
+    This installs `vpnserver`, `vpnbridge`, `vpnclient`, and `vpncmd`.
+  </Step>
+</Steps>
+
+<Note>
+  If you do not want to install system-wide, skip `make install` and run the binaries directly from the `build/` directory.
+</Note>
+
+## Build on musl-based Linux
+
+On systems using musl libc (such as Alpine Linux), set the `USE_MUSL` environment variable before building. Without it the build succeeds but the resulting executables behave incorrectly at runtime.
+
+```bash
+export USE_MUSL=YES
+git clone https://github.com/SoftEtherVPN/SoftEtherVPN.git
+cd SoftEtherVPN
+git submodule init && git submodule update
+./configure
+make -C build
+make -C build install
+```
+
+## CMake build options
+
+The following options are intended for distribution packagers. Only specify them if you understand the effect.
+
+### Custom PID, log, and config directories
+
+By default, SoftEther VPN writes logs, config files, and PID files to the same directory as the executable. For packaged installations, redirect these to standard system locations using CMake variables:
+
+| Variable | Purpose | Typical value |
+|----------|---------|---------------|
+| `SE_PIDDIR` | PID file directory | `/run/softether` |
+| `SE_LOGDIR` | Root log directory | `/var/log/softether` |
+| `SE_DBDIR` | Config and state files | `/var/lib/softether` |
+
+Pass them to `./configure` via the `CMAKE_FLAGS` environment variable:
+
+```bash
+CMAKE_FLAGS="-DSE_PIDDIR=/run/softether -DSE_LOGDIR=/var/log/softether -DSE_DBDIR=/var/lib/softether" ./configure
+```
+
+<Warning>
+  These directories are not created automatically after installation. Create them manually before starting any SoftEther VPN service.
+</Warning>
+
+### Disable cpu_features
+
+SoftEther VPN uses the `cpu_features` library to detect available processor instructions. If `cpu_features` is not available for your architecture, disable it explicitly:
+
+```bash
+CMAKE_FLAGS="-DSKIP_CPU_FEATURES" ./configure
+```
+
+## Running SoftEther VPN
+
+After installation, use the following commands to start and stop each component.
+
+### VPN server
+
+```bash
+# Start
+vpnserver start
+
+# Stop
+vpnserver stop
+
+# Open management CLI
+vpncmd
+```
+
+### VPN bridge
+
+```bash
+# Start
+vpnbridge start
+
+# Stop
+vpnbridge stop
+
+# Open management CLI
+vpncmd
+```
+
+### VPN client
+
+```bash
+# Start
+vpnclient start
+
+# Stop
+vpnclient stop
+
+# Open management CLI
+vpncmd
+```
+
+<Tip>
+  You can manage any running component remotely using the SoftEther VPN Server Manager GUI tool on a Windows machine. Download it from [softether-download.com](https://www.softether-download.com/).
+</Tip>
+
+## systemd integration
+
+To run `vpnserver` as a managed systemd service, create a unit file. The project ships a reference unit file at `systemd/softether-vpnserver.service`. Below is an example adapted for a system-wide installation where binaries are at `/usr/local/bin`:
+
+```ini
+[Unit]
+Description=SoftEther VPN Server
+After=network.target auditd.service
+
+[Service]
+Type=exec
+TasksMax=infinity
+ExecStart=/usr/local/bin/vpnserver execsvc
+Restart=on-failure
+
+# Hardening
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=full
+ReadOnlyDirectories=/
+ReadWriteDirectories=-/var/lib/softether
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_BIND_SERVICE CAP_NET_BROADCAST CAP_NET_RAW CAP_SYS_NICE CAP_SYSLOG CAP_SETUID
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Save the file to `/etc/systemd/system/softether-vpnserver.service`, then enable and start it:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable softether-vpnserver
+sudo systemctl start softether-vpnserver
+```
+
+## FreeBSD
+
+SoftEther VPN is available in the FreeBSD Ports Collection, maintained by [Koichiro Iwao](https://people.FreeBSD.org/~meta/).
+
+### Binary package
+
+```bash
+pkg install softether5
+```
+
+### Build from ports
+
+```bash
+make install -C /usr/ports/security/softether5
+```
+
+### Start and enable on boot
+
+```bash
+# Start the server
+service softether_server start
+
+# Enable at boot
+sysrc softether_server_enable=yes
+```
+
+The Stable Edition and RTM version are also available in the FreeBSD ports tree at `/usr/ports/security/softether-devel` and `/usr/ports/security/softether` respectively.

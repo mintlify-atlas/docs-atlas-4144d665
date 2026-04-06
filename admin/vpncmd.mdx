@@ -1,0 +1,203 @@
+---
+title: "vpncmd — Command Line Tool"
+description: "vpncmd is the primary CLI management utility for all SoftEther VPN components. Use it to administer VPN Server, VPN Bridge, and VPN Client from any platform."
+---
+
+`vpncmd` is the command-line management tool that ships with every SoftEther VPN installation. It can manage a VPN Server, a VPN Bridge, or a VPN Client — all from the same binary — either interactively or in batch mode.
+
+## Connection modes
+
+When you invoke `vpncmd` it prompts you to select one of three modes:
+
+| Mode | Flag | Purpose |
+|---|---|---|
+| Server Admin | `/SERVER` | Manage the entire VPN Server (create hubs, set listeners, manage sessions) |
+| Hub Admin | `/SERVER` + `/HUB:` | Manage a single Virtual Hub (users, access lists, SecureNAT) |
+| Client | `/CLIENT` | Manage VPN Client connections and profiles |
+
+### Server Admin mode
+
+```bash
+vpncmd /SERVER hostname
+```
+
+Connect to a remote server:
+
+```bash
+vpncmd /SERVER 203.0.113.10:5555
+```
+
+### Hub Admin mode
+
+```bash
+vpncmd /SERVER hostname /HUB:hubname
+```
+
+Example — connect to the `VPN` hub on `localhost`:
+
+```bash
+vpncmd /SERVER localhost /HUB:VPN
+```
+
+### Client mode
+
+```bash
+vpncmd /CLIENT localhost
+```
+
+## Interactive shell
+
+When no `/CMD` flag is supplied, `vpncmd` opens an interactive shell. Commands are entered one at a time and the shell maintains the current connection context.
+
+```text
+vpncmd command - SoftEther VPN Command Line Management Utility
+...
+VPN Server> ServerInfo
+VPN Server> HubList
+VPN Server/VPN> UserList
+```
+
+Type `help` at any prompt to list available commands, or `help <command>` for usage details.
+
+## Batch mode
+
+Supply `/CMD` to run a single command non-interactively. This is useful for scripting:
+
+```bash
+vpncmd /SERVER localhost /CMD ServerInfo
+vpncmd /SERVER localhost /PASSWORD:adminpass /CMD HubList
+vpncmd /SERVER localhost /HUB:VPN /PASSWORD:hubpass /CMD UserList
+```
+
+<Tip>
+Combine `vpncmd` with shell scripting or CI pipelines to automate hub provisioning or user management.
+</Tip>
+
+## Server Admin commands
+
+### Server information
+
+| Command | Description |
+|---|---|
+| `ServerInfo` | Display server version, OS, and build information |
+| `ServerStatus` | Show real-time statistics: sessions, connections, memory usage |
+| `ServerPasswordSet` | Set the VPN Server administrator password |
+
+### Listeners
+
+| Command | Description |
+|---|---|
+| `ListenerCreate` | Create a new TCP listener on a specified port |
+| `ListenerDelete` | Remove a TCP listener |
+| `ListenerList` | List all registered TCP listeners and their status |
+| `ListenerEnable` | Enable or disable a listener |
+
+### Virtual Hubs
+
+| Command | Description |
+|---|---|
+| `HubCreate` | Create a new Virtual Hub |
+| `HubDelete` | Delete a Virtual Hub |
+| `HubList` | List all Virtual Hubs |
+| `Hub` | Switch the current context to a specific hub |
+
+### Sessions
+
+| Command | Description |
+|---|---|
+| `SessionList` | List all connected VPN sessions |
+| `SessionDelete` | Force-disconnect a session |
+| `SessionGet` | Show detailed information about a session |
+
+### Protocol support
+
+| Command | Description |
+|---|---|
+| `IPsecEnable` | Enable IPsec/L2TP with a pre-shared key and default hub |
+| `OpenVpnEnable` | Enable the OpenVPN clone server |
+| `ServerCertRegenerate` | Generate a new self-signed TLS certificate with a given CN |
+
+### Example: enable IPsec
+
+```text
+VPN Server> IPsecEnable /L2TP:yes /L2TPRAW:no /ETHERIP:no /PSK:mypresharedkey /DEFAULTHUB:VPN
+```
+
+## Hub Admin commands
+
+These commands are available after selecting a hub with `Hub <hubname>` or connecting in Hub Admin mode.
+
+### Users and groups
+
+| Command | Description |
+|---|---|
+| `UserCreate` | Create a user account |
+| `UserDelete` | Delete a user account |
+| `UserList` | List all users in the hub |
+| `UserPasswordSet` | Set a user's password |
+| `UserGet` | Show detailed user information |
+| `GroupCreate` | Create a user group |
+| `GroupList` | List all groups |
+
+### Access control lists
+
+| Command | Description |
+|---|---|
+| `AccessAdd` | Add a packet filtering rule |
+| `AccessList` | List all access rules |
+| `AccessDelete` | Delete an access rule |
+
+### SecureNAT
+
+| Command | Description |
+|---|---|
+| `SecureNatEnable` | Enable the built-in virtual NAT and DHCP server |
+| `SecureNatDisable` | Disable SecureNAT |
+| `SecureNatStatusGet` | Show current SecureNAT status and DHCP leases |
+
+### Local bridge and cascade
+
+| Command | Description |
+|---|---|
+| `BridgeCreate` | Bridge the hub to a physical network adapter |
+| `BridgeDelete` | Remove a local bridge |
+| `BridgeList` | List all local bridges |
+| `CascadeCreate` | Create a cascade connection to another hub |
+| `CascadeList` | List all cascade connections |
+
+## Example interactive session
+
+The following transcript shows a complete workflow: connecting to a server, creating a hub, adding a user, and enabling SecureNAT.
+
+```text
+$ vpncmd /SERVER localhost
+
+VPN Server> ServerInfo
+Item                     Value
+------------------------+-------------------------------
+Server Product Name      SoftEther VPN Server Developer Edition
+...
+
+VPN Server> HubCreate MyHub /ADMINPASSWORD:hubpass
+
+VPN Server> Hub MyHub
+Hub MyHub selected.
+
+VPN Server/MyHub> UserCreate alice /GROUP: /REALNAME:Alice /NOTE:
+VPN Server/MyHub> UserPasswordSet alice /PASSWORD:alicepass
+
+VPN Server/MyHub> SecureNatEnable
+SecureNAT function has been enabled on Virtual Hub "MyHub".
+
+VPN Server/MyHub> SecureNatStatusGet
+```
+
+## Running checks
+
+`vpncmd` can also run a built-in self-test of the host system's network stack:
+
+```bash
+vpncmd /TOOLS
+```
+
+Select **3 (Use VPN Tools)** and then `Check` to verify that the kernel, memory, filesystem, threading, and network subsystems meet SoftEther requirements.

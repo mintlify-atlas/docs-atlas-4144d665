@@ -1,0 +1,187 @@
+---
+title: "Windows installation"
+description: "Install SoftEther VPN on Windows using the binary installer, nightly builds, or by building from source with Visual Studio."
+---
+
+## Binary installer (recommended)
+
+The simplest way to install SoftEther VPN on Windows is to download the installer from the GitHub Releases page.
+
+1. Go to [github.com/SoftEtherVPN/SoftEtherVPN/releases](https://github.com/SoftEtherVPN/SoftEtherVPN/releases).
+2. Download the installer for your platform (`vpnsetup.exe` for the standard installer).
+3. Run the installer and select which components to install: VPN Server, VPN Bridge, or VPN Client.
+
+For stable binaries tested for production use, download from the official download site:
+
+- [softether-download.com](https://www.softether-download.com/) — source packages and stable binary installers.
+
+### Nightly builds
+
+Nightly builds from the latest commits on the `master` branch are available as GitHub Actions artifacts:
+
+1. Go to [github.com/SoftEtherVPN/SoftEtherVPN/actions/workflows/windows.yml](https://github.com/SoftEtherVPN/SoftEtherVPN/actions/workflows/windows.yml).
+2. Select a recent successful run.
+3. Under **Artifacts**, download the archive for your target architecture (x64 is most common).
+
+<Warning>
+  Nightly builds are not release-tested. Use stable releases for production environments.
+</Warning>
+
+## Antivirus false positive warning
+
+<Warning>
+  Some antivirus software, including Microsoft Defender, may incorrectly quarantine SoftEther VPN executables and flag them as `Trojan:Win32/KepavII!rfn`. **This is a false positive.** SoftEther VPN is legitimate, open-source software developed by researchers at the University of Tsukuba, Japan. The detection is triggered by normal VPN operations such as network tunneling, service installation, and registry modifications — not by malicious code.
+</Warning>
+
+The following components may be flagged:
+
+- `vpnclient.exe` — VPN Client executable
+- `vpnserver.exe` — VPN Server executable
+- `vpnbridge.exe` — VPN Bridge executable
+- `vpncmd.exe` — VPN command-line utility
+- Start menu shortcuts, registry entries, and Windows services
+
+### Add Microsoft Defender exclusions
+
+<Steps>
+  <Step title="Open Windows Security">
+    Press `Windows Key + I` to open **Settings**, then navigate to **Privacy & Security** → **Windows Security** → **Virus & threat protection**.
+  </Step>
+
+  <Step title="Open exclusion settings">
+    Under **Virus & threat protection settings**, click **Manage settings**. Scroll down to **Exclusions** and click **Add or remove exclusions**.
+  </Step>
+
+  <Step title="Add the installation folders">
+    Click **Add an exclusion** → **Folder** and add the paths that correspond to the components you have installed:
+
+    - `C:\Program Files\SoftEther VPN Client`
+    - `C:\Program Files\SoftEther VPN Client Developer Edition`
+    - `C:\Program Files\SoftEther VPN Server`
+    - `C:\Program Files\SoftEther VPN Server Manager`
+    - `C:\Program Files\SoftEther VPN Server Manager Developer Edition`
+    - `C:\Program Files\SoftEther VPN Server Developer Edition`
+    - `C:\ProgramData\SoftEther VPN Client`
+    - `C:\ProgramData\SoftEther VPN Server`
+  </Step>
+
+  <Step title="Restore quarantined files (if needed)">
+    If files were already quarantined, go to **Virus & threat protection** → **Protection history**, find the quarantined SoftEther VPN files, and click **Actions** → **Restore**.
+
+    If executables were deleted, reinstall SoftEther VPN after adding the exclusions.
+  </Step>
+</Steps>
+
+### Automated exclusions via PowerShell
+
+For automated or enterprise deployment, run the following PowerShell script as Administrator:
+
+```powershell
+# Add Windows Defender exclusions for SoftEther VPN
+# Requires Administrator privileges
+
+$exclusionPaths = @(
+    "C:\Program Files\SoftEther VPN Client",
+    "C:\Program Files\SoftEther VPN Client Developer Edition",
+    "C:\Program Files\SoftEther VPN Server",
+    "C:\Program Files\SoftEther VPN Server Manager",
+    "C:\Program Files\SoftEther VPN Server Manager Developer Edition",
+    "C:\Program Files\SoftEther VPN Server Developer Edition",
+    "C:\ProgramData\SoftEther VPN Client",
+    "C:\ProgramData\SoftEther VPN Server"
+)
+
+$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+
+if (-not $isAdmin) {
+    Write-Error "This script requires Administrator privileges. Please run PowerShell as Administrator."
+    exit 1
+}
+
+foreach ($path in $exclusionPaths) {
+    if (Test-Path $path) {
+        Add-MpPreference -ExclusionPath $path
+        Write-Host "Added exclusion: $path"
+    }
+}
+```
+
+Save as `Add-SoftEtherVPN-Exclusions.ps1` and run from an elevated PowerShell prompt.
+
+### Group Policy deployment
+
+To deploy exclusions across an organisation:
+
+1. Open Group Policy Management Console (`gpmc.msc`).
+2. Navigate to **Computer Configuration** → **Policies** → **Administrative Templates** → **Windows Components** → **Microsoft Defender Antivirus** → **Exclusions**.
+3. Enable **Path Exclusions** and add the SoftEther VPN installation directories listed above.
+4. Apply the policy: `gpupdate /force`.
+
+### Report the false positive to Microsoft
+
+Help improve Defender definitions by submitting the flagged files to Microsoft's portal:
+
+1. Visit [microsoft.com/en-us/wdsi/filesubmission](https://www.microsoft.com/en-us/wdsi/filesubmission).
+2. Select **File** as the submission type and **Software developer** as your role.
+3. Submit the falsely detected executable and describe it as a false positive detection of SoftEther VPN — open-source VPN software from the University of Tsukuba.
+
+Microsoft typically reviews submissions within a few days and updates definitions if confirmed as a false positive.
+
+## Build from source on Windows
+
+Building from source produces binaries that may have fewer false positive issues since the executables will not match known binary signatures.
+
+### Requirements
+
+- Visual Studio 2019 or 2022 (Community Edition is sufficient)
+- Git for Windows
+- vcpkg
+
+### Set up vcpkg
+
+```
+git clone https://github.com/microsoft/vcpkg C:\vcpkg
+cd C:\vcpkg
+bootstrap-vcpkg.bat
+vcpkg integrate install
+```
+
+### Build steps
+
+<Steps>
+  <Step title="Open the project in Visual Studio">
+    Choose **Clone a repository** to clone directly from GitHub, or **Open a local folder** if you already have the repository. Visual Studio automatically initialises submodules when cloning.
+  </Step>
+
+  <Step title="Initialise submodules (if not cloning)">
+    Open **View** → **Terminal** and run:
+
+    ```
+    git submodule update --init --recursive
+    ```
+  </Step>
+
+  <Step title="Select a build configuration">
+    In Solution Explorer, switch to folder view and select a configuration from the dropdown:
+
+    | Configuration | Description |
+    |---------------|-------------|
+    | `x64-native` | 64-bit executables with 64-bit compiler (most common) |
+    | `x64-on-x86` | 64-bit executables with 32-bit compiler |
+    | `x86-native` | 32-bit executables with 32-bit compiler |
+    | `x86-on-x64` | 32-bit executables with 64-bit compiler |
+    | `arm64-on-x64` | ARM64 executables cross-compiled with x64 compiler |
+  </Step>
+
+  <Step title="Generate CMake cache and build">
+    Click **Project** → **Configure Cache** if not already generated. When *CMake generation finished* appears in the output, click **Build** → **Build All**.
+  </Step>
+
+  <Step title="Install">
+    After a successful build, run `vpnsetup.exe` from the `build/` directory to install the desired components.
+  </Step>
+</Steps>
+
+<Note>
+  The initial configuration downloads and installs dependencies via vcpkg, which can take several minutes on the first run.
+</Note>

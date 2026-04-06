@@ -1,0 +1,212 @@
+---
+title: "API Client Libraries"
+description: "Official and DIY client libraries for calling the SoftEther VPN Server JSON-RPC API from Node.js, TypeScript, C#, Python, and any HTTP client."
+---
+
+The SoftEther VPN Server JSON-RPC API is a standard HTTPS POST endpoint. No special SDK is required — any HTTP client that can send JSON and set custom headers works. The SoftEther VPN Project also ships three official stub libraries that wrap every API method with type-safe function calls.
+
+## Node.js / TypeScript: vpnrpc npm package
+
+The `vpnrpc` package is the recommended client for JavaScript and TypeScript projects. It works in both Node.js and web browsers (Chrome, Firefox, Edge).
+
+### Installation
+
+```bash
+npm install --save-dev vpnrpc
+```
+
+### Usage example
+
+```typescript
+import * as vpnrpc from "vpnrpc";
+
+async function main(): Promise<void> {
+  const client = new vpnrpc.VpnServerRpc({
+    serverAddress: "vpn.example.com",
+    serverPort: 443,
+    hubName: "",                  // empty = server admin mode
+    password: "ServerAdminPass",
+  });
+
+  const info = await client.GetServerInfo();
+  console.log("Product name:", info.ServerProductName_str);
+  console.log("Version:", info.ServerVersionString_str);
+  console.log("OS:", info.OsProductName_str);
+}
+
+main().catch(console.error);
+```
+
+A complete sample that calls every available API method is available in the SoftEther VPN repository at:
+
+```
+developer_tools/vpnserver-jsonrpc-clients/vpnserver-jsonrpc-client-typescript/sample.ts
+```
+
+---
+
+## TypeScript: vpnrpc.ts source library
+
+`vpnrpc.ts` is a single TypeScript source file that you can include directly in your project without installing from npm. It supports both Node.js and web browsers.
+
+### Usage example (browser fetch)
+
+```typescript
+import { VpnServerRpc } from "./vpnrpc";
+
+const rpc = new VpnServerRpc({
+  serverAddress: window.location.hostname,
+  serverPort: 443,
+  hubName: "",
+  password: prompt("Admin password") ?? "",
+});
+
+const status = await rpc.GetServerStatus();
+console.log("Active sessions:", status.NumSessionsTotal_u32);
+console.log("Active hubs:", status.NumHubTotal_u32);
+```
+
+The source file is located at:
+
+```
+developer_tools/vpnserver-jsonrpc-clients/vpnserver-jsonrpc-client-typescript/vpnrpc.ts
+```
+
+---
+
+## C#: vpnserver-jsonrpc-client-csharp
+
+The C# library is written in C# 7.3 and targets .NET Core 2.1 or later. It works on Windows, Linux, and macOS and integrates with Visual Studio on both platforms.
+
+### Usage example
+
+```csharp
+using SoftEther.VPNServerRpc;
+using System;
+using System.Threading.Tasks;
+
+class Program
+{
+    static async Task Main(string[] args)
+    {
+        var rpc = new VpnServerRpc("vpn.example.com", 443, "", "ServerAdminPass");
+
+        var info = await rpc.GetServerInfo();
+        Console.WriteLine($"Server: {info.ServerProductName_str}");
+        Console.WriteLine($"Version: {info.ServerVersionString_str}");
+        Console.WriteLine($"Build: {info.ServerBuildInt_u32}");
+    }
+}
+```
+
+A complete sample that exercises every API is available at:
+
+```
+developer_tools/vpnserver-jsonrpc-clients/vpnserver-jsonrpc-client-csharp/sample/VpnServerRpcTest.cs
+```
+
+The library source code (RPC stub files) is in:
+
+```
+developer_tools/vpnserver-jsonrpc-clients/vpnserver-jsonrpc-client-csharp/rpc-stubs/
+```
+
+---
+
+## Python: raw HTTP requests
+
+No official Python library exists, but calling the API with the `requests` library is straightforward.
+
+### Installation
+
+```bash
+pip install requests
+```
+
+### Usage example
+
+```python
+import requests
+import json
+
+SERVER = "https://vpn.example.com:443/api/"
+HEADERS = {
+    "Content-Type": "application/json",
+    "X-VPNADMIN-HUBNAME": "",           # empty = server admin mode
+    "X-VPNADMIN-PASSWORD": "ServerAdminPass",
+}
+
+def call_rpc(method: str, params: dict) -> dict:
+    payload = {
+        "jsonrpc": "2.0",
+        "id": "py_call",
+        "method": method,
+        "params": params,
+    }
+    response = requests.post(SERVER, headers=HEADERS, json=payload, verify=True)
+    response.raise_for_status()
+    data = response.json()
+    if "error" in data:
+        raise RuntimeError(f"RPC error {data['error']['code']}: {data['error']['message']}")
+    return data["result"]
+
+# Get server info
+info = call_rpc("GetServerInfo", {})
+print("Server:", info["ServerProductName_str"])
+print("Version:", info["ServerVersionString_str"])
+
+# List all virtual hubs
+hubs = call_rpc("EnumHub", {})
+for hub in hubs["HubList"]:
+    print(f"  Hub: {hub['HubName_str']} | online={hub['Online_bool']} | sessions={hub['NumSessions_u32']}")
+
+# Create a new user
+call_rpc("CreateUser", {
+    "HubName_str": "MyVPN",
+    "Name_str": "alice",
+    "Realname_utf": "Alice Example",
+    "AuthType_u32": 1,                  # password auth
+    "Auth_Password_str": "SecurePass1",
+    "UsePolicy_bool": False,
+})
+print("User created")
+```
+
+---
+
+## curl: raw HTTP
+
+For scripting and testing, `curl` is the simplest option.
+
+```bash
+# Server admin — list all hubs
+curl -s -X POST https://vpn.example.com:443/api/ \
+  -H "Content-Type: application/json" \
+  -H "X-VPNADMIN-HUBNAME: " \
+  -H "X-VPNADMIN-PASSWORD: ServerAdminPass" \
+  -d '{"jsonrpc":"2.0","id":"1","method":"EnumHub","params":{}}' \
+  | python3 -m json.tool
+
+# Hub admin — list users in a specific hub
+curl -s -X POST https://vpn.example.com:443/api/ \
+  -H "Content-Type: application/json" \
+  -H "X-VPNADMIN-HUBNAME: MyVPN" \
+  -H "X-VPNADMIN-PASSWORD: HubAdminPass" \
+  -d '{"jsonrpc":"2.0","id":"2","method":"EnumUser","params":{"HubName_str":"MyVPN"}}' \
+  | python3 -m json.tool
+```
+
+---
+
+## Authentication notes
+
+All client libraries and raw HTTP requests use the same two headers:
+
+| Header | Server admin mode | Hub admin mode |
+| --- | --- | --- |
+| `X-VPNADMIN-HUBNAME` | Empty string `""` | Hub name, e.g. `"MyVPN"` |
+| `X-VPNADMIN-PASSWORD` | Server admin password | Hub admin password |
+
+No separate login step or session token is required. Credentials are sent with every request.
+
+See [Authentication](/api/authentication) for full details.

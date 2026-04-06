@@ -1,0 +1,121 @@
+---
+title: "API Authentication"
+description: "How to authenticate JSON-RPC API requests using HTTP headers or browser session credentials."
+---
+
+Every JSON-RPC request must be authenticated. The server supports two authentication modes and two delivery mechanisms.
+
+<Warning>
+  Always use HTTPS. Sending credentials over plain HTTP exposes the admin password in cleartext and must never be done in production.
+</Warning>
+
+## Authentication modes
+
+### Entire VPN Server admin mode
+
+This mode grants access to all server-wide APIs: managing listeners, certificates, clustering configuration, and all Virtual Hubs.
+
+Set `X-VPNADMIN-HUBNAME` to an **empty string** to indicate server admin mode.
+
+### Virtual Hub admin mode
+
+This mode restricts access to APIs that operate on a single named Virtual Hub, such as managing users, sessions, and access lists on that hub.
+
+Set `X-VPNADMIN-HUBNAME` to the **name of the Virtual Hub** you want to administer.
+
+## Required HTTP headers
+
+| Header | Value |
+| --- | --- |
+| `X-VPNADMIN-HUBNAME` | Hub name for Hub Admin Mode, or empty string for Server Admin Mode |
+| `X-VPNADMIN-PASSWORD` | Plaintext administrator password |
+
+Both headers must be present on every request when authenticating directly via the API.
+
+## Example: server admin request
+
+```bash
+curl -X POST https://vpn.example.com:443/api/ \
+  -H "Content-Type: application/json" \
+  -H "X-VPNADMIN-HUBNAME: " \
+  -H "X-VPNADMIN-PASSWORD: ServerAdminPassword" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": "1",
+    "method": "GetServerInfo",
+    "params": {}
+  }'
+```
+
+Successful response:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "1",
+  "result": {
+    "ServerProductName_str": "SoftEther VPN Server",
+    "ServerVersionString_str": "4.43",
+    "ServerBuildInfoString_str": "Build 9799",
+    "ServerVerInt_u32": 443,
+    "ServerBuildInt_u32": 9799,
+    "ServerHostName_str": "vpn.example.com",
+    "ServerType_u32": 0,
+    "ServerBuildDate_dt": "2024-08-01T12:24:36.123",
+    "ServerFamilyName_str": "SoftEther",
+    "OsType_u32": 3100,
+    "OsSystemName_str": "Linux",
+    "OsProductName_str": "Ubuntu 22.04",
+    "OsVendorName_str": "Canonical",
+    "OsVersion_str": "5.15.0",
+    "KernelName_str": "Linux",
+    "KernelVersion_str": "5.15.0-76-generic"
+  }
+}
+```
+
+## Example: hub admin request
+
+```bash
+curl -X POST https://vpn.example.com:443/api/ \
+  -H "Content-Type: application/json" \
+  -H "X-VPNADMIN-HUBNAME: MyVPN" \
+  -H "X-VPNADMIN-PASSWORD: HubAdminPassword" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": "2",
+    "method": "EnumUser",
+    "params": {
+      "HubName_str": "MyVPN"
+    }
+  }'
+```
+
+## Authentication failure response
+
+When credentials are incorrect, the server returns a JSON-RPC error:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "1",
+  "error": {
+    "code": -32603,
+    "message": "Access denied."
+  }
+}
+```
+
+## Browser authentication
+
+If you call the API from a web browser that has already logged in to the VPN Server management web UI using HTTPS Basic Authentication, you can omit the `X-VPNADMIN-HUBNAME` and `X-VPNADMIN-PASSWORD` headers. The existing browser session credentials will be used automatically.
+
+## Disabling the API
+
+To completely disable JSON-RPC access, open `vpn_server.config` and set:
+
+```
+DisableJsonRpcWebApi true
+```
+
+Then restart the VPN Server service. After this change, all requests to `/api/` will be rejected.

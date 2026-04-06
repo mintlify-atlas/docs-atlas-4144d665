@@ -1,0 +1,103 @@
+---
+title: "Web Administration Console"
+description: "Access the HTML5 Ajax-based web administration console built into the SoftEther VPN Server HTTPS listener."
+---
+
+SoftEther VPN Server includes a built-in **HTML5 Ajax-based web administration console** served directly from its embedded HTTPS server. No additional web server or software is required.
+
+<Warning>
+The web console is currently under active development and has limited functionality. For full management capability, use [vpncmd](/admin/vpncmd) or the VPN Server Manager GUI on Windows.
+</Warning>
+
+## Accessing the console
+
+The web console is available at:
+
+```
+https://<vpn_server_hostname>:<port>/admin/
+```
+
+For example, if your VPN Server is listening on port `5555` at `192.168.0.1`:
+
+```
+https://192.168.0.1:5555/admin/
+```
+
+If you are running the default Docker configuration with port `443` exposed:
+
+```
+https://your-server-host:443/admin/
+```
+
+## Self-signed certificate warning
+
+SoftEther VPN Server generates a self-signed TLS certificate by default. Your browser will display a security warning when you first access the console.
+
+<Info>
+You can suppress this warning by installing a certificate from a trusted CA. See [Security](/admin/security) for details on replacing the server certificate using `SetServerCert` or the `ServerCertRegenerate` vpncmd command.
+</Info>
+
+To proceed past the browser warning in most browsers, click **Advanced** and then **Proceed** (or the equivalent for your browser).
+
+## Authentication
+
+The web console uses the same administrator password as the VPN Server. This is the password set with:
+
+- `vpncmd` command: `ServerPasswordSet`
+- JSON-RPC API: `SetServerPassword`
+
+Enter this password when the console prompts for credentials.
+
+## Available features
+
+Because the console is under active development, the feature set is intentionally limited compared to `vpncmd` or the Windows GUI. Currently available operations include:
+
+<AccordionGroup>
+  <Accordion title="Server status">
+    View real-time statistics including the number of active TCP connections, Virtual Hubs, VPN sessions, MAC and IP table entries, and memory usage. This mirrors the output of the `ServerStatus` vpncmd command.
+  </Accordion>
+  <Accordion title="Virtual Hub overview">
+    List Virtual Hubs registered on the server and view basic hub status. Equivalent to `HubList` in vpncmd.
+  </Accordion>
+  <Accordion title="Connection information">
+    Enumerate active TCP connections to the server. Equivalent to the `EnumConnection` JSON-RPC API.
+  </Accordion>
+</AccordionGroup>
+
+## JSON-RPC API
+
+The same HTTPS listener that serves the web console also exposes the full **JSON-RPC API Suite** at:
+
+```
+https://<vpn_server_hostname>:<port>/api/
+```
+
+The JSON-RPC API provides programmatic access to nearly all server management operations, including creating users, managing Virtual Hubs, and reading log files. You can call these endpoints from any language that supports HTTP and JSON.
+
+Authentication uses custom HTTP headers:
+
+| Header | Value |
+|---|---|
+| `X-VPNADMIN-HUBNAME` | Hub name for hub-admin mode; empty string for server-admin mode |
+| `X-VPNADMIN-PASSWORD` | Administrator password in plaintext |
+
+```bash
+curl -k -X POST https://192.168.0.1:5555/api/ \
+  -H "Content-Type: application/json" \
+  -H "X-VPNADMIN-HUBNAME: " \
+  -H "X-VPNADMIN-PASSWORD: adminpassword" \
+  -d '{"jsonrpc":"2.0","id":"1","method":"GetServerInfo","params":{}}'
+```
+
+## Full management alternatives
+
+For operations not yet available in the web console, use one of the following:
+
+<CardGroup cols={2}>
+  <Card title="vpncmd" icon="terminal" href="/admin/vpncmd">
+    The primary CLI tool. Works on all platforms where SoftEther VPN is installed.
+  </Card>
+  <Card title="VPN Server Manager" icon="display" href="https://www.softether-download.com/">
+    The Windows GUI application. Supports full remote management over the network.
+  </Card>
+</CardGroup>

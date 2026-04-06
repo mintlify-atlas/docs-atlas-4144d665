@@ -1,122 +1,97 @@
 {
   "$schema": "https://mintlify.com/docs.json",
-  "theme": "mint",
-  "name": "Mint Starter Kit",
+  "name": "SoftEther VPN",
+  "theme": "aspen",
   "colors": {
-    "primary": "#16A34A",
-    "light": "#07C983",
-    "dark": "#15803D"
+    "primary": "#fb6c24",
+    "light": "#fba224",
+    "dark": "#2f2e6d"
   },
-  "favicon": "/favicon.svg",
+  "favicon": "https://media.brand.dev/d30ba7c4-c009-4989-955f-148c05fec87b.png",
+  "logo": {
+    "light": "https://media.brand.dev/a2b8dfec-538c-4347-88db-48ebae42aae1.svg",
+    "dark": "https://media.brand.dev/7dd21241-e0ff-4f3a-9726-8e860bb4298b.svg"
+  },
+  "navbar": {
+    "primary": {
+      "type": "github",
+      "href": "https://github.com/SoftEtherVPN/SoftEtherVPN"
+    }
+  },
+  "footer": {
+    "socials": {
+      "github": "https://github.com/SoftEtherVPN/SoftEtherVPN"
+    }
+  },
   "navigation": {
     "tabs": [
       {
-        "tab": "Guides",
+        "tab": "Documentation",
         "groups": [
           {
-            "group": "Getting started",
+            "group": "Get Started",
             "pages": [
-              "index",
+              "introduction",
               "quickstart",
-              "development"
+              "installation/linux",
+              "installation/windows",
+              "installation/docker"
             ]
           },
           {
-            "group": "Customization",
+            "group": "Server Setup",
             "pages": [
-              "essentials/settings",
-              "essentials/navigation"
+              "server/overview",
+              "server/virtual-hubs",
+              "server/users-and-groups",
+              "server/clustering"
             ]
           },
           {
-            "group": "Writing content",
+            "group": "VPN Protocols",
             "pages": [
-              "essentials/markdown",
-              "essentials/code",
-              "essentials/images",
-              "essentials/reusable-snippets"
+              "protocols/ssl-vpn",
+              "protocols/wireguard",
+              "protocols/openvpn",
+              "protocols/ipsec-l2tp",
+              "protocols/special-listeners"
             ]
           },
           {
-            "group": "AI tools",
+            "group": "Client & Bridge",
             "pages": [
-              "ai-tools/cursor",
-              "ai-tools/claude-code",
-              "ai-tools/windsurf"
+              "client/overview",
+              "bridge/overview"
+            ]
+          },
+          {
+            "group": "Administration",
+            "pages": [
+              "admin/vpncmd",
+              "admin/web-console",
+              "admin/security",
+              "admin/logging"
             ]
           }
         ]
       },
       {
-        "tab": "API reference",
+        "tab": "API Reference",
         "groups": [
           {
-            "group": "API documentation",
+            "group": "JSON-RPC API",
             "pages": [
-              "api-reference/introduction"
-            ]
-          },
-          {
-            "group": "Endpoint examples",
-            "pages": [
-              "api-reference/endpoint/get",
-              "api-reference/endpoint/create",
-              "api-reference/endpoint/delete",
-              "api-reference/endpoint/webhook"
+              "api/overview",
+              "api/authentication",
+              "api/server-management",
+              "api/hub-management",
+              "api/user-session-management",
+              "api/network-protocols",
+              "api/client-libraries"
             ]
           }
         ]
       }
-    ],
-    "global": {
-      "anchors": [
-        {
-          "anchor": "Documentation",
-          "href": "https://mintlify.com/docs",
-          "icon": "book-open-cover"
-        },
-        {
-          "anchor": "Blog",
-          "href": "https://mintlify.com/blog",
-          "icon": "newspaper"
-        }
-      ]
-    }
-  },
-  "logo": {
-    "light": "/logo/light.svg",
-    "dark": "/logo/dark.svg"
-  },
-  "navbar": {
-    "links": [
-      {
-        "label": "Support",
-        "href": "mailto:hi@mintlify.com"
-      }
-    ],
-    "primary": {
-      "type": "button",
-      "label": "Dashboard",
-      "href": "https://dashboard.mintlify.com"
-    }
-  },
-  "contextual": {
-    "options": [
-     "copy",
-     "view",
-     "chatgpt",
-     "claude",
-     "perplexity",
-     "mcp",
-     "cursor",
-     "vscode"
-   ]
-  },
-  "footer": {
-    "socials": {
-      "x": "https://x.com/mintlify",
-      "github": "https://github.com/mintlify",
-      "linkedin": "https://linkedin.com/company/mintlify"
-    }
+    ]
   }
 }

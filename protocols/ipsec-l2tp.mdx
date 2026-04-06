@@ -1,0 +1,230 @@
+---
+title: "IPsec / L2TP"
+description: "Built-in IPsec server supporting L2TP/IPsec for mobile devices, MS-SSTP for Windows, and EtherIP/L2TPv3 for site-to-site VPN."
+---
+
+SoftEther VPN Server includes a full-featured IPsec/IKE server that supports multiple IPsec-based protocols in a single listener stack:
+
+- **L2TP/IPsec** — remote access for smartphones, tablets, and desktop OS built-in clients
+- **MS-SSTP** — Windows native VPN using HTTPS as transport
+- **EtherIP over IPsec** — site-to-site Layer 2 bridging with compatible routers
+- **L2TPv3 over IPsec** — site-to-site Layer 2 tunneling with Cisco and YAMAHA equipment
+
+## Required Firewall Ports
+
+Open the following UDP ports on your firewall and router for IPsec to function:
+
+| Port | Protocol | Purpose |
+|---|---|---|
+| 500 | UDP | IKE (ISAKMP) — `IPSEC_PORT_IPSEC_ISAKMP` |
+| 4500 | UDP | NAT-Traversal (IPsec ESP over UDP) — `IPSEC_PORT_IPSEC_ESP_UDP` |
+| 1701 | UDP | L2TP — `IPSEC_PORT_L2TP` |
+
+Protocol 50 (ESP) must also be permitted if NAT-T is not in use.
+
+## Enabling IPsec Services
+
+### Via JSON-RPC (`SetIPsecServices`)
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "1",
+  "method": "SetIPsecServices",
+  "params": {
+    "L2TP_Raw_bool": false,
+    "L2TP_IPsec_bool": true,
+    "EtherIP_IPsec_bool": false,
+    "IPsec_Secret_str": "vpn",
+    "L2TP_DefaultHub_str": "VPN"
+  }
+}
+```
+
+| Parameter | Description |
+|---|---|
+| `L2TP_Raw_bool` | Enable raw L2TP without IPsec encryption (for special clients only) |
+| `L2TP_IPsec_bool` | Enable L2TP over IPsec — required for iPhone, iPad, Android, macOS, and Windows built-in VPN |
+| `EtherIP_IPsec_bool` | Enable EtherIP/L2TPv3 over IPsec for site-to-site VPN |
+| `IPsec_Secret_str` | IPsec pre-shared key (PSK). Keep it 9 characters or fewer — Android 4.0 has a bug with PSKs of 10+ characters |
+| `L2TP_DefaultHub_str` | Default Virtual Hub when no hub is specified in the username |
+
+<Note>
+The default IPsec pre-shared key is `vpn` (`IPSEC_DEFAULT_SECRET`). Change this to a unique value before exposing the server to the internet.
+</Note>
+
+### Via vpncmd
+
+```bash
+vpncmd localhost /SERVER /CMD IPsecEnable \
+  /L2TP:yes \
+  /L2TPRAW:no \
+  /ETHERIP:no \
+  /SECRET:mysecretpsk \
+  /DEFAULTHUB:VPN
+```
+
+### Reading the current settings
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "1",
+  "method": "GetIPsecServices",
+  "params": {}
+}
+```
+
+## Username Format
+
+When connecting via L2TP/IPsec, users specify their credentials using the format:
+
+```
+username@HubName
+```
+
+For example, `alice@VPN` connects user `alice` to the Virtual Hub named `VPN`. If the hub name is omitted, the hub set in `L2TP_DefaultHub_str` is used.
+
+## Connecting from Android
+
+<Steps>
+  <Step title="Open Settings → Network → VPN">
+    Navigate to **Settings** → **Network & internet** → **VPN** (path varies by Android version and manufacturer).
+  </Step>
+
+  <Step title="Add a VPN profile">
+    Tap **Add VPN** and fill in:
+    - **Name**: any label (e.g. `My VPN`)
+    - **Type**: `L2TP/IPsec PSK`
+    - **Server address**: your VPN server hostname or IP
+    - **IPsec pre-shared key**: the value you set in `IPsec_Secret_str`
+    - **Username**: `yourusername@YourHubName`
+    - **Password**: your password
+  </Step>
+
+  <Step title="Connect">
+    Tap **Save**, then tap the profile to connect.
+  </Step>
+</Steps>
+
+## Connecting from iOS / iPadOS
+
+<Steps>
+  <Step title="Open Settings → General → VPN & Device Management → VPN">
+    Go to **Settings** → **General** → **VPN & Device Management** → **VPN** → **Add VPN Configuration...**.
+  </Step>
+
+  <Step title="Configure the VPN">
+    - **Type**: `L2TP`
+    - **Description**: any label
+    - **Server**: your VPN server hostname or IP
+    - **Account**: `yourusername@YourHubName`
+    - **Password**: your password
+    - **Secret**: the value you set in `IPsec_Secret_str`
+  </Step>
+
+  <Step title="Connect">
+    Tap **Done**, then toggle the VPN switch to connect.
+  </Step>
+</Steps>
+
+## Connecting from Windows (Built-in VPN Client)
+
+<Steps>
+  <Step title="Open Network settings">
+    Go to **Settings** → **Network & Internet** → **VPN** → **Add a VPN connection**.
+  </Step>
+
+  <Step title="Configure the connection">
+    - **VPN provider**: `Windows (built-in)`
+    - **Connection name**: any label
+    - **Server name or address**: your VPN server hostname or IP
+    - **VPN type**: `L2TP/IPsec with pre-shared key`
+    - **Pre-shared key**: the value you set in `IPsec_Secret_str`
+    - **Type of sign-in info**: `User name and password`
+    - **User name**: `yourusername@YourHubName`
+    - **Password**: your password
+  </Step>
+
+  <Step title="Connect">
+    Click **Save**, then click **Connect**.
+  </Step>
+</Steps>
+
+<Note>
+Windows also supports MS-SSTP as a built-in VPN type. SSTP uses HTTPS (port 443) rather than UDP 500/4500 and may be more reliable on networks that block UDP. To use SSTP, select **Secure Socket Tunneling Protocol (SSTP)** as the VPN type instead of L2TP. SSTP is enabled by the `EnableSSTP_bool` field in the `SetOpenVpnSstpConfig` API. The SSTP URI used by SoftEther is `/sra_{BA195980-CD49-458b-9E23-C84EE0ADCD75}/`.
+</Note>
+
+## EtherIP / L2TPv3 Site-to-Site VPN
+
+EtherIP and L2TPv3 allow compatible routers (e.g., Cisco IOS, YAMAHA) to establish a site-to-site Layer 2 VPN tunnel with a SoftEther Virtual Hub over IPsec.
+
+### How it works
+
+1. The remote router establishes an IKE Phase 1 session using a configured identity string.
+2. SoftEther matches that identity string against the `ETHERIP_ID` table.
+3. The matched entry specifies which Virtual Hub to connect to, along with a username and password for authentication.
+4. The router's Ethernet frames are bridged into the SoftEther Virtual Hub.
+
+### Adding an EtherIP/L2TPv3 identity (`AddEtherIpId`)
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "1",
+  "method": "AddEtherIpId",
+  "params": {
+    "Id_str": "router-branch-1",
+    "HubName_str": "VPN",
+    "UserName_str": "branch1",
+    "Password_str": "branchpassword"
+  }
+}
+```
+
+| Parameter | Description |
+|---|---|
+| `Id_str` | ISAKMP Phase 1 ID string presented by the client router. Use `*` as a wildcard to match any router not matched by another rule. |
+| `HubName_str` | Virtual Hub the router connects to |
+| `UserName_str` | Username to log in to the Virtual Hub |
+| `Password_str` | Password for that user |
+
+### Listing existing identities
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "1",
+  "method": "EnumEtherIpId",
+  "params": {}
+}
+```
+
+### Deleting an identity
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "1",
+  "method": "DeleteEtherIpId",
+  "params": {
+    "Id_str": "router-branch-1"
+  }
+}
+```
+
+<Warning>
+EtherIP and L2TPv3 must be explicitly enabled by setting `EtherIP_IPsec_bool: true` in `SetIPsecServices`. They are disabled by default. You must also create at least one `EtherIpId` entry; without it, no router connections will be accepted.
+</Warning>
+
+## L2TP Session Limits
+
+The L2TP server enforces the following limits to protect against resource exhaustion:
+
+| Limit | Value |
+|---|---|
+| Max L2TP tunnels per client IP | 1000 |
+| Max total L2TP tunnels | 30,000 |
+| Max L2TP sessions per tunnel | 1024 |
+| L2TP tunnel timeout (no traffic) | 60 seconds |
+| L2TP Hello interval | ~8.8 seconds |

@@ -1,0 +1,691 @@
+---
+title: "Virtual Hub Management API"
+description: "APIs for creating and configuring Virtual Hubs, cascade connections, access lists, SecureNAT, local bridges, and Layer 3 switches."
+---
+
+Virtual Hub Management APIs require **VPN Server admin mode** for hub creation and deletion. Most per-hub operations can also be called in **Hub Admin Mode** (set `X-VPNADMIN-HUBNAME` to the hub name). See [Authentication](/api/authentication).
+
+## CreateHub
+
+Create a new Virtual Hub on the VPN Server. The hub starts operating immediately. In a cluster environment, this API is only valid on the cluster controller.
+
+<CodeGroup>
+
+```json request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "CreateHub",
+  "params": {
+    "HubName_str": "hubname",
+    "AdminPasswordPlainText_str": "adminpasswordplaintext",
+    "Online_bool": false,
+    "MaxSession_u32": 0,
+    "NoEnum_bool": false,
+    "HubType_u32": 0
+  }
+}
+```
+
+```json response
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "result": {
+    "HubName_str": "hubname",
+    "AdminPasswordPlainText_str": "adminpasswordplaintext",
+    "Online_bool": false,
+    "MaxSession_u32": 0,
+    "NoEnum_bool": false,
+    "HubType_u32": 0
+  }
+}
+```
+
+</CodeGroup>
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `HubName_str` | `string` (ASCII) | Name for the new Virtual Hub |
+| `AdminPasswordPlainText_str` | `string` (ASCII) | Hub administrator password |
+| `Online_bool` | `boolean` | Start the hub online immediately |
+| `MaxSession_u32` | `number` (uint32) | Maximum concurrent VPN sessions (0 = unlimited) |
+| `NoEnum_bool` | `boolean` | Hide this hub from anonymous enumeration requests |
+| `HubType_u32` | `number` (enum) | `0`: Stand-alone, `1`: Static (cluster), `2`: Dynamic (cluster) |
+
+---
+
+## SetHub / GetHub
+
+Configure or retrieve the settings of an existing Virtual Hub. Call `GetHub` first to obtain current settings before calling `SetHub`.
+
+<CodeGroup>
+
+```json GetHub request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "GetHub",
+  "params": {
+    "HubName_str": "hubname"
+  }
+}
+```
+
+```json SetHub request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "SetHub",
+  "params": {
+    "HubName_str": "hubname",
+    "AdminPasswordPlainText_str": "adminpasswordplaintext",
+    "Online_bool": false,
+    "MaxSession_u32": 0,
+    "NoEnum_bool": false,
+    "HubType_u32": 0
+  }
+}
+```
+
+```json response
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "result": {
+    "HubName_str": "hubname",
+    "AdminPasswordPlainText_str": "adminpasswordplaintext",
+    "Online_bool": false,
+    "MaxSession_u32": 0,
+    "NoEnum_bool": false,
+    "HubType_u32": 0
+  }
+}
+```
+
+</CodeGroup>
+
+---
+
+## EnumHub
+
+List all Virtual Hubs on the VPN Server with their type, session counts, user counts, and traffic statistics.
+
+<CodeGroup>
+
+```json request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "EnumHub",
+  "params": {}
+}
+```
+
+```json response
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "result": {
+    "NumHub_u32": 0,
+    "HubList": [
+      {
+        "HubName_str": "hubname",
+        "Online_bool": false,
+        "HubType_u32": 0,
+        "NumUsers_u32": 0,
+        "NumGroups_u32": 0,
+        "NumSessions_u32": 0,
+        "NumMacTables_u32": 0,
+        "NumIpTables_u32": 0,
+        "LastCommTime_dt": "2024-08-01T12:24:36.123",
+        "LastLoginTime_dt": "2024-08-01T12:24:36.123",
+        "CreatedTime_dt": "2024-08-01T12:24:36.123",
+        "NumLogin_u32": 0,
+        "IsTrafficFilled_bool": false
+      }
+    ]
+  }
+}
+```
+
+</CodeGroup>
+
+---
+
+## DeleteHub
+
+Permanently delete a Virtual Hub and all its settings, users, groups, certificates, and cascade connections. All connected sessions are disconnected immediately.
+
+<CodeGroup>
+
+```json request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "DeleteHub",
+  "params": {
+    "HubName_str": "hubname"
+  }
+}
+```
+
+```json response
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "result": {
+    "HubName_str": "hubname"
+  }
+}
+```
+
+</CodeGroup>
+
+<Warning>
+  Hub deletion is irreversible. All hub data is permanently removed.
+</Warning>
+
+---
+
+## SetHubOnline / GetHubStatus
+
+Bring a Virtual Hub online or offline. When taken offline, all sessions are disconnected and no new connections are accepted. `GetHubStatus` returns the current operational state and communication statistics.
+
+<CodeGroup>
+
+```json SetHubOnline request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "SetHubOnline",
+  "params": {
+    "HubName_str": "hubname",
+    "Online_bool": false
+  }
+}
+```
+
+```json GetHubStatus request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "GetHubStatus",
+  "params": {
+    "HubName_str": "hubname"
+  }
+}
+```
+
+```json GetHubStatus response
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "result": {
+    "HubName_str": "hubname",
+    "Online_bool": false,
+    "HubType_u32": 0,
+    "NumSessions_u32": 0,
+    "NumSessionsClient_u32": 0,
+    "NumSessionsBridge_u32": 0,
+    "NumAccessLists_u32": 0,
+    "NumUsers_u32": 0,
+    "NumGroups_u32": 0,
+    "NumMacTables_u32": 0,
+    "NumIpTables_u32": 0,
+    "SecureNATEnabled_bool": false,
+    "LastCommTime_dt": "2024-08-01T12:24:36.123",
+    "LastLoginTime_dt": "2024-08-01T12:24:36.123",
+    "CreatedTime_dt": "2024-08-01T12:24:36.123",
+    "NumLogin_u32": 0
+  }
+}
+```
+
+</CodeGroup>
+
+---
+
+## SetHubLog / GetHubLog
+
+Configure the security log and packet log settings for a Virtual Hub. You can enable or disable logging and set the log rotation frequency.
+
+<CodeGroup>
+
+```json SetHubLog request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "SetHubLog",
+  "params": {
+    "HubName_str": "hubname",
+    "SaveSecurityLog_bool": false,
+    "SecurityLogSwitchType_u32": 0,
+    "SavePacketLog_bool": false,
+    "PacketLogSwitchType_u32": 0,
+    "PacketLogConfig_u32": [1, 2, 3]
+  }
+}
+```
+
+```json GetHubLog request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "GetHubLog",
+  "params": {
+    "HubName_str": "hubname"
+  }
+}
+```
+
+</CodeGroup>
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `SecurityLogSwitchType_u32` | `number` (enum) | `0`: No switching, `1`: Secondly, `2`: Minutely, `3`: Hourly, `4`: Daily, `5`: Monthly |
+| `PacketLogConfig_u32` | `number[]` (enum) | Per-packet-type config (index: TcpConnection=0, TcpAll=1, DHCP=2, UDP=3, ICMP=4, IP=5, ARP=6, Ethernet=7). Values: `0`=off, `1`=header only, `2`=full payload |
+
+---
+
+## GetHubRadius / SetHubRadius
+
+Configure the RADIUS server used for user authentication on a Virtual Hub. Multiple RADIUS server hostnames can be specified separated by commas or semicolons.
+
+<CodeGroup>
+
+```json SetHubRadius request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "SetHubRadius",
+  "params": {
+    "HubName_str": "hubname",
+    "RadiusServerName_str": "radiusservername",
+    "RadiusPort_u32": 0,
+    "RadiusSecret_str": "radiussecret",
+    "RadiusRetryInterval_u32": 0
+  }
+}
+```
+
+```json response
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "result": {
+    "HubName_str": "hubname",
+    "RadiusServerName_str": "radiusservername",
+    "RadiusPort_u32": 0,
+    "RadiusSecret_str": "radiussecret",
+    "RadiusRetryInterval_u32": 0
+  }
+}
+```
+
+</CodeGroup>
+
+---
+
+## GetHubAdminOptions / SetHubAdminOptions
+
+Read or write the Virtual Hub administration options. These control per-hub behavior limits such as maximum sessions and log settings.
+
+<CodeGroup>
+
+```json GetHubAdminOptions request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "GetHubAdminOptions",
+  "params": {
+    "HubName_str": "hubname"
+  }
+}
+```
+
+</CodeGroup>
+
+---
+
+## AddCa / EnumCa / GetCa / DeleteCa
+
+Manage trusted Certificate Authority (CA) certificates for a Virtual Hub. These certificates are used to verify client certificates in signed-certificate authentication mode.
+
+<CodeGroup>
+
+```json AddCa request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "AddCa",
+  "params": {
+    "HubName_str": "hubname",
+    "Cert_bin": "SGVsbG8gV29ybGQ="
+  }
+}
+```
+
+```json EnumCa request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "EnumCa",
+  "params": {
+    "HubName_str": "hubname"
+  }
+}
+```
+
+```json EnumCa response
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "result": {
+    "HubName_str": "hubname",
+    "CAList": [
+      {
+        "Key_u32": 0,
+        "SubjectName_utf": "subjectname",
+        "IssuerName_utf": "issuername",
+        "Expires_dt": "2024-08-01T12:24:36.123"
+      }
+    ]
+  }
+}
+```
+
+```json GetCa request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "GetCa",
+  "params": {
+    "HubName_str": "hubname",
+    "Key_u32": 0
+  }
+}
+```
+
+```json DeleteCa request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "DeleteCa",
+  "params": {
+    "HubName_str": "hubname",
+    "Key_u32": 0
+  }
+}
+```
+
+</CodeGroup>
+
+---
+
+## Cascade connections
+
+Cascade connections create Layer 2 bridges between Virtual Hubs on the same or different servers.
+
+<Warning>
+  Incorrectly configured cascade connections can create network loops. Design your topology carefully before enabling cascades.
+</Warning>
+
+### CreateLink
+
+Create a new cascade connection on the specified Virtual Hub.
+
+<CodeGroup>
+
+```json request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "CreateLink",
+  "params": {
+    "HubName_Ex_str": "hubname_ex",
+    "CheckServerCert_bool": false,
+    "AccountName_utf": "clientoption_accountname",
+    "Hostname_str": "clientoption_hostname",
+    "Port_u32": 0,
+    "ProxyType_u32": 0,
+    "HubName_str": "clientoption_hubname",
+    "MaxConnection_u32": 0,
+    "UseEncrypt_bool": false,
+    "UseCompress_bool": false,
+    "HalfConnection_bool": false,
+    "AdditionalConnectionInterval_u32": 0,
+    "ConnectionDisconnectSpan_u32": 0,
+    "AuthType_u32": 0,
+    "Username_str": "clientauth_username",
+    "PlainPassword_str": "clientauth_plainpassword"
+  }
+}
+```
+
+</CodeGroup>
+
+### EnumLink
+
+List all cascade connections registered on a Virtual Hub.
+
+<CodeGroup>
+
+```json request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "EnumLink",
+  "params": {
+    "HubName_str": "hubname"
+  }
+}
+```
+
+```json response
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "result": {
+    "HubName_str": "hubname",
+    "NumLink_u32": 0,
+    "LinkList": [
+      {
+        "AccountName_utf": "accountname",
+        "Online_bool": false,
+        "Connected_bool": false,
+        "LastError_u32": 0,
+        "ConnectedTime_dt": "2024-08-01T12:24:36.123",
+        "Hostname_str": "hostname",
+        "TargetHubName_str": "targethubname"
+      }
+    ]
+  }
+}
+```
+
+</CodeGroup>
+
+Other cascade connection methods: `GetLink`, `SetLink`, `SetLinkOnline`, `SetLinkOffline`, `DeleteLink`, `RenameLink`, `GetLinkStatus`.
+
+---
+
+## Access lists
+
+Access list rules are packet filter rules applied to all traffic flowing through a Virtual Hub. Rules are checked in priority order (lower number = higher priority). Packets not matching any rule are allowed to pass.
+
+### AddAccess
+
+Add a single packet filter rule to the access list.
+
+<CodeGroup>
+
+```json request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "AddAccess",
+  "params": {
+    "HubName_str": "hubname",
+    "AccessListSingle": [
+      {
+        "Id_u32": 0,
+        "Note_utf": "note",
+        "Active_bool": false,
+        "Priority_u32": 0,
+        "Discard_bool": false,
+        "IsIPv6_bool": false,
+        "SrcIpAddress_ip": "192.168.0.1",
+        "SrcSubnetMask_ip": "255.255.255.255",
+        "DestIpAddress_ip": "192.168.0.1",
+        "DestSubnetMask_ip": "255.255.255.255",
+        "Protocol_u32": 0,
+        "SrcPortStart_u32": 0,
+        "SrcPortEnd_u32": 0,
+        "DestPortStart_u32": 0,
+        "DestPortEnd_u32": 0,
+        "Delay_u32": 0,
+        "Jitter_u32": 0,
+        "Loss_u32": 0
+      }
+    ]
+  }
+}
+```
+
+</CodeGroup>
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `Priority_u32` | `number` (uint32) | Lower number = higher priority |
+| `Discard_bool` | `boolean` | `true` = discard matching packets, `false` = allow |
+| `Protocol_u32` | `number` (enum) | `1`=ICMP/IPv4, `6`=TCP, `17`=UDP, `58`=ICMP/IPv6 |
+| `Delay_u32` | `number` (uint32) | Artificial delay in milliseconds (max 10000) |
+| `Jitter_u32` | `number` (uint32) | Jitter ratio 0–100% |
+| `Loss_u32` | `number` (uint32) | Packet loss ratio 0–100% |
+
+### SetAccessList
+
+Replace all access list rules in a single bulk API call.
+
+Other access list methods: `EnumAccess`, `DeleteAccess`.
+
+---
+
+## SecureNAT
+
+SecureNAT provides a virtual NAT and DHCP server inside the Virtual Hub. It is useful for allowing VPN clients to access the internet without requiring server-side network configuration.
+
+### EnableSecureNAT / DisableSecureNAT
+
+<CodeGroup>
+
+```json EnableSecureNAT request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "EnableSecureNAT",
+  "params": {
+    "HubName_str": "hubname"
+  }
+}
+```
+
+```json DisableSecureNAT request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "DisableSecureNAT",
+  "params": {
+    "HubName_str": "hubname"
+  }
+}
+```
+
+</CodeGroup>
+
+Other SecureNAT methods: `SetSecureNATOption`, `GetSecureNATOption`, `GetSecureNATStatus`.
+
+---
+
+## Local bridges
+
+Local bridge connections connect a Virtual Hub to a physical network adapter on the server.
+
+<CodeGroup>
+
+```json AddLocalBridge request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "AddLocalBridge",
+  "params": {
+    "HubNameLB_str": "hubname",
+    "DeviceName_str": "devicename",
+    "NoPromiscuousMode_bool": false,
+    "MonitorMode_bool": false
+  }
+}
+```
+
+```json EnumLocalBridge request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "EnumLocalBridge",
+  "params": {}
+}
+```
+
+</CodeGroup>
+
+Other local bridge methods: `DeleteLocalBridge`, `EnumEthernet`, `GetBridgeSupport`.
+
+---
+
+## Virtual Layer 3 switches
+
+Virtual Layer 3 switches enable IP routing between different Virtual Hubs on the same VPN Server.
+
+<Note>
+  Layer 3 Switch configuration requires VPN Server administrator privileges and cannot be used on VPN Bridge.
+</Note>
+
+<CodeGroup>
+
+```json AddL3Switch request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "AddL3Switch",
+  "params": {
+    "Name_str": "name"
+  }
+}
+```
+
+```json StartL3Switch request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "StartL3Switch",
+  "params": {
+    "Name_str": "name"
+  }
+}
+```
+
+```json StopL3Switch request
+{
+  "jsonrpc": "2.0",
+  "id": "rpc_call_id",
+  "method": "StopL3Switch",
+  "params": {
+    "Name_str": "name"
+  }
+}
+```
+
+</CodeGroup>
+
+Other L3 switch methods: `DelL3Switch`, `EnumL3Switch`, `AddL3If`, `DelL3If`, `EnumL3If`, `AddL3Table`, `DelL3Table`, `EnumL3Table`.

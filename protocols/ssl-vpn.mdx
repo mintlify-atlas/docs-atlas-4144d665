@@ -1,0 +1,151 @@
+---
+title: "SSL-VPN (SoftEther Protocol)"
+description: "SoftEther's native VPN protocol tunneled over HTTPS. Works through NATs and firewalls, with the highest compatibility across clients and platforms."
+---
+
+SSL-VPN is SoftEther's native protocol. It encapsulates VPN traffic inside HTTPS, making it indistinguishable from ordinary web traffic to firewalls and NAT devices. This is the recommended protocol for most deployments.
+
+<Tip>
+SSL-VPN is the most firewall-friendly protocol supported by SoftEther VPN. Because it operates on the same port as HTTPS (port 443 by default), it passes through nearly all corporate firewalls, hotel networks, and mobile carrier proxies without any special configuration.
+</Tip>
+
+## How It Works
+
+SoftEther VPN Server listens on one or more TCP ports and speaks the SoftEther SSL-VPN protocol over a TLS session. The client connects using the SoftEther VPN Client software, which negotiates the TLS handshake and then sends encapsulated Ethernet frames over the resulting secure channel. Because the outer layer is standard HTTPS, deep packet inspection typically cannot distinguish it from web traffic.
+
+Key characteristics:
+- **Transport**: TCP over TLS (HTTPS)
+- **Default ports**: 443, 992, 5555 (all enabled by default on a fresh installation)
+- **Encryption**: AES-256-bit with RSA-4096-bit certificates
+- **Throughput**: 1 Gbps-class performance with low CPU and memory usage
+- **NAT traversal**: Full — no port forwarding required on the client side
+- **IPv4/IPv6**: Dual-stack supported in Developer Edition
+
+## Supported Clients
+
+| Platform | Client |
+|---|---|
+| Windows | SoftEther VPN Client |
+| Linux | SoftEther VPN Client |
+| macOS | SoftEther VPN Client |
+| Android | SoftEther VPN Client for Android |
+| iOS / iPadOS | SoftEther VPN Client for iOS |
+
+<Note>
+SSL-VPN requires the SoftEther VPN Client software. It is not compatible with generic VPN clients such as the Windows built-in VPN, OpenVPN client, or WireGuard client. For third-party client compatibility, see the other protocol pages.
+</Note>
+
+## Default Listener Ports
+
+SoftEther VPN Server creates three TCP listeners on a default installation:
+
+| Port | Purpose |
+|---|---|
+| 443 | Standard HTTPS — passes through almost all firewalls |
+| 992 | Alternative HTTPS port (IANA-registered for TLS) |
+| 5555 | SoftEther administrative and client port |
+
+You can add additional listeners or remove existing ones at any time.
+
+## Managing Listeners with vpncmd
+
+The `vpncmd` command-line administration tool is the primary interface for managing listeners.
+
+### List current listeners
+
+```bash
+vpncmd localhost /SERVER /CMD ListenerList
+```
+
+### Create a new listener
+
+```bash
+vpncmd localhost /SERVER /CMD ListenerCreate /PORT:8443
+```
+
+### Enable a listener
+
+```bash
+vpncmd localhost /SERVER /CMD ListenerEnable /PORT:8443
+```
+
+### Disable a listener
+
+```bash
+vpncmd localhost /SERVER /CMD ListenerDisable /PORT:8443
+```
+
+### Delete a listener
+
+```bash
+vpncmd localhost /SERVER /CMD ListenerDelete /PORT:8443
+```
+
+## Managing Listeners via JSON-RPC
+
+You can also manage listeners programmatically using the JSON-RPC API (endpoint: `https://<server>:<port>/api/`).
+
+### Create a listener
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "1",
+  "method": "CreateListener",
+  "params": {
+    "Port_u32": 8443,
+    "Enable_bool": true
+  }
+}
+```
+
+### List listeners
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "1",
+  "method": "EnumListener",
+  "params": {}
+}
+```
+
+### Enable or disable a listener
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "1",
+  "method": "EnableListener",
+  "params": {
+    "Port_u32": 443,
+    "Enable_bool": true
+  }
+}
+```
+
+## Connecting a Client
+
+<Steps>
+  <Step title="Install SoftEther VPN Client">
+    Download and install the SoftEther VPN Client for your platform from the [SoftEther download page](https://www.softether-download.com/).
+  </Step>
+
+  <Step title="Create a new VPN connection">
+    Open the SoftEther VPN Client Manager. Click **Add VPN Connection** and enter:
+    - **VPN Server hostname**: your server's hostname or IP address
+    - **Port**: `443` (or any other active listener port)
+    - **Virtual Hub name**: the name of the Virtual Hub to connect to
+    - **Username / Password**: your credentials on that Hub
+  </Step>
+
+  <Step title="Connect">
+    Double-click the connection entry to connect. The client will establish a TLS session and bring up a virtual network adapter on your machine.
+  </Step>
+</Steps>
+
+## Performance
+
+SSL-VPN delivers 1 Gbps-class throughput on modern hardware. The main overhead comes from TLS record framing and the TCP stack — not from the SoftEther VPN code itself. For latency-sensitive workloads, consider whether a UDP-based protocol such as WireGuard (Developer Edition only) better suits your needs.
+
+Hardware AES acceleration (`AES-NI`) is enabled automatically in Developer Edition on any processor that supports it (x86 and ARM). In the Stable Edition, AES-NI requires the separate `intel_aes_lib` and is limited to x86.

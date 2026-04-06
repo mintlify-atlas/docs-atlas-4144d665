@@ -1,97 +1,72 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "SoftEther VPN Documentation"
+description: "The world's most powerful open-source multi-protocol VPN software. Run SSL-VPN, WireGuard, OpenVPN, IPsec, L2TP, and more from a single server."
 ---
 
-## Setting up
+SoftEther VPN is a free, open-source, cross-platform VPN server and client. It supports all major VPN protocols — SSL-VPN, WireGuard, OpenVPN, IPsec, L2TP, MS-SSTP, L2TPv3, and EtherIP — from a single server process running on Windows, Linux, macOS, FreeBSD, or Solaris.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Quick Start" icon="rocket" href="/quickstart">
+    Install and configure SoftEther VPN Server in under 10 minutes.
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Installation" icon="download" href="/installation/linux">
+    Build from source or run via Docker on Linux, Windows, or macOS.
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="VPN Protocols" icon="network-wired" href="/protocols/ssl-vpn">
+    Learn how to enable and configure each supported VPN protocol.
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="JSON-RPC API" icon="code" href="/api/overview">
+    Automate server management with the built-in JSON-RPC 2.0 API.
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## Why SoftEther VPN?
 
-Everything you need to create world-class documentation.
+SoftEther VPN was developed as a research project at the University of Tsukuba and is now maintained by a global open-source community. It is designed for enterprise and cloud environments where flexibility, security, and performance matter.
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
+<CardGroup cols={2}>
+  <Card title="Multi-Protocol" icon="layer-group" href="/protocols/ssl-vpn">
+    One server supports every major VPN protocol simultaneously — no need to deploy separate services.
   </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
+  <Card title="Firewall Resistance" icon="shield-halved" href="/protocols/special-listeners">
+    VPN over ICMP and VPN over DNS tunnel traffic through the most restrictive firewalls and NATs.
   </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
+  <Card title="No Static IP Required" icon="globe" href="/server/overview">
+    Built-in dynamic DNS and NAT traversal mean you can run a VPN server without a fixed IP address.
   </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
+  <Card title="High Performance" icon="gauge-high" href="/server/clustering">
+    1 Gbps-class throughput with AES-NI hardware acceleration and optional cluster scaling.
   </Card>
-</Columns>
+</CardGroup>
 
-## Need inspiration?
+## Get started
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+<Steps>
+  <Step title="Install the VPN Server">
+    Follow the [Linux](/installation/linux), [Windows](/installation/windows), or [Docker](/installation/docker) installation guide to get `vpnserver` running.
+  </Step>
+  <Step title="Create a Virtual Hub">
+    Use `vpncmd` or the web console to create your first [Virtual Hub](/server/virtual-hubs) and configure the network topology you need.
+  </Step>
+  <Step title="Add users and connect clients">
+    [Create users](/server/users-and-groups) on the hub, then connect your VPN clients using whichever protocol they support — SoftEther native, OpenVPN, L2TP/IPsec, or WireGuard.
+  </Step>
+  <Step title="Automate with the API">
+    Use the [JSON-RPC API](/api/overview) or the `vpnrpc` Node.js library to automate server management in your preferred language.
+  </Step>
+</Steps>
+
+## Supported platforms
+
+| Platform | VPN Server | VPN Client | VPN Bridge |
+|---|---|---|---|
+| Linux | Yes | Yes | Yes |
+| Windows | Yes | Yes | Yes |
+| macOS | Yes | Yes | — |
+| FreeBSD | Yes | — | — |
+| Solaris | Yes | — | — |
+| Docker (Alpine) | Yes | Yes | Yes |
+
+<Note>
+  This documentation covers the **Developer Edition** (this repository). The [Stable Edition](https://github.com/SoftEtherVPN/SoftEtherVPN_Stable) is recommended for production use. Key differences include WireGuard support, ECDSA certificates, and IPv6 route management — available only in the Developer Edition.
+</Note>

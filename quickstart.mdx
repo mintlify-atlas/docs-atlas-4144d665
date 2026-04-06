@@ -1,80 +1,144 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+title: "Quick start"
+description: "Get a SoftEther VPN Server running and ready to accept connections in under 10 minutes."
 ---
 
-## Get started in three steps
+This guide walks you through installing, starting, and doing initial configuration of SoftEther VPN Server. Choose your preferred path: building from source on Linux, or pulling the Docker image.
 
-Get your documentation site running locally and make your first customization.
+<Tabs>
+  <Tab title="Linux">
+    <Steps>
+      <Step title="Install build dependencies">
+        Install the packages needed to compile SoftEther VPN from source.
 
-### Step 1: Set up your local environment
+        <CodeGroup>
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+        ```bash Debian / Ubuntu
+        sudo apt -y install cmake gcc g++ make pkgconf libncurses5-dev libssl-dev libsodium-dev libreadline-dev zlib1g-dev
+        ```
 
-### Step 2: Deploy your changes
+        ```bash CentOS / Red Hat
+        sudo yum -y groupinstall "Development Tools"
+        sudo yum -y install cmake ncurses-devel openssl-devel libsodium-devel readline-devel zlib-devel
+        ```
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+        </CodeGroup>
+      </Step>
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+      <Step title="Clone and build">
+        Clone the repository, initialise submodules, configure, and compile.
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+        ```bash
+        git clone https://github.com/SoftEtherVPN/SoftEtherVPN.git
+        cd SoftEtherVPN
+        git submodule init && git submodule update
+        ./configure
+        make -C build
+        sudo make -C build install
+        ```
 
-### Step 3: Go live
+        This installs `vpnserver`, `vpnbridge`, `vpnclient`, and `vpncmd` into your executable path.
+      </Step>
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+      <Step title="Start the VPN server">
+        Start the SoftEther VPN Server as a background service.
+
+        ```bash
+        vpnserver start
+        ```
+
+        To stop the server later:
+
+        ```bash
+        vpnserver stop
+        ```
+      </Step>
+
+      <Step title="Configure with vpncmd">
+        Open the command-line management utility to set an administrator password and create a Virtual Hub.
+
+        ```bash
+        vpncmd
+        ```
+
+        When prompted, select **1** (Management of VPN Server or VPN Bridge), press Enter to connect to `localhost`, and press Enter again to manage the server itself. You will be prompted to set an administrator password on first run.
+
+        <Tip>
+          You can also manage the server remotely with the SoftEther VPN Server Manager GUI tool, available at [softether-download.com](https://www.softether-download.com/).
+        </Tip>
+      </Step>
+
+      <Step title="Connect a client">
+        Point any compatible VPN client at your server. For quick testing, use the built-in SSL-VPN client or an OpenVPN-compatible client connecting to port **443** (TCP).
+
+        The web administration console is available at:
+
+        ```
+        https://<your-server-ip>:5555/admin/
+        ```
+      </Step>
+    </Steps>
+  </Tab>
+
+  <Tab title="Docker">
+    <Steps>
+      <Step title="Pull and run the container">
+        Run the official SoftEther VPN Server container with persistent data and log volumes.
+
+        ```bash
+        docker run -d --rm --name softether-vpn-server \
+          -v softetherdata:/var/lib/softether \
+          -v softetherlogs:/var/log/softether \
+          -p 443:443/tcp \
+          -p 992:992/tcp \
+          -p 1194:1194/udp \
+          -p 5555:5555/tcp \
+          -p 500:500/udp \
+          -p 4500:4500/udp \
+          -p 1701:1701/udp \
+          --cap-add NET_ADMIN \
+          softethervpn/vpnserver:stable
+        ```
+
+        <Note>
+          The `--cap-add NET_ADMIN` capability is required for the server to create virtual network adapters inside the container.
+        </Note>
+      </Step>
+
+      <Step title="Configure with vpncmd">
+        Once the container is running, open the management utility inside it.
+
+        ```bash
+        docker exec -it softether-vpn-server vpncmd localhost
+        ```
+
+        Select **1** (Management of VPN Server or VPN Bridge) and press Enter twice. Set an administrator password when prompted.
+      </Step>
+
+      <Step title="Connect a client">
+        Connect any SSL-VPN or OpenVPN-compatible client to port **443** on your Docker host. The web admin console is at:
+
+        ```
+        https://<docker-host-ip>:5555/admin/
+        ```
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
 
 ## Next steps
 
-Now that you have your docs running, explore these key features:
-
 <CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
+  <Card title="Linux installation" icon="linux" href="/installation/linux">
+    Full build options, systemd integration, CMake flags, and FreeBSD instructions.
+  </Card>
+  <Card title="Docker installation" icon="docker" href="/installation/docker">
+    Port mapping reference, volume mounts, available tags, and build targets.
+  </Card>
+  <Card title="Windows installation" icon="windows" href="/installation/windows">
+    Binary installer, nightly builds, and antivirus exclusion instructions.
+  </Card>
+  <Card title="Introduction" icon="book-open" href="/introduction">
+    Protocol comparison table and feature overview for both editions.
+  </Card>
 </CardGroup>
-
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>
